@@ -1,0 +1,70 @@
+/* Footer: pie de página. Una columna en móvil, dos desde 768px. */
+
+.ftr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1.5rem 1rem;
+  background: var(--surface-low);
+  box-shadow: 0 -1px 6px rgba(66, 42, 38, 0.03);
+  text-align: center;
+}
+
+.ftr__brand,
+.ftr__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.ftr__brand {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface-variant);
+}
+
+.ftr__brand .material-symbols-outlined {
+  font-size: 14px;
+  color: var(--primary);
+}
+
+.ftr__status {
+  gap: 0.75rem;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+}
+
+.ftr__status strong {
+  color: var(--secondary);
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .ftr {
+    padding: 1.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .ftr {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .ftr__brand,
+  .ftr__status {
+    justify-content: flex-start;
+  }
+
+  .ftr__status {
+    gap: 1.5rem;
+  }
+}

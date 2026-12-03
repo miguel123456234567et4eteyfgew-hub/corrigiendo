@@ -1,0 +1,144 @@
+/* Header: barra superior fija con logo, acciones y botón de menú (móvil). */
+
+.hdr {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    width: 100%;
+    background: rgba(255, 248, 246, 0.95);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--surface-container);
+    box-shadow: 0 2px 12px rgba(66, 42, 38, 0.06);
+}
+
+.hdr__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 4.5rem;
+    padding: 0 1rem;
+}
+
+.hdr__logo {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.hdr__logo img {
+    display: block;
+    height: 3rem;
+    width: auto;
+    border-radius: 9999px;
+    object-fit: contain;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    transition: transform 0.2s;
+}
+
+.hdr__logo:hover img {
+    transform: scale(1.05);
+}
+
+.hdr__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.hdr__burger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    color: var(--on-surface-variant);
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s;
+}
+
+.hdr__burger:hover {
+    color: var(--primary);
+    background: var(--surface-container);
+}
+
+.hdr__burger .material-symbols-outlined {
+    font-size: 26px;
+}
+
+/* Texto de marca junto al logo */
+.hdr__logo {
+    gap: 0.625rem;
+}
+
+.hdr__brand {
+    display: none;
+    /* en pantallas muy pequeñas solo se ve el logo */
+    flex-direction: column;
+}
+
+.hdr__brand-name {
+    font-family: var(--font-head);
+    font-size: 20px;
+    line-height: 22px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--on-surface);
+}
+
+.hdr__brand-sub {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+@media (min-width: 640px) {
+    .hdr__bar {
+        height: 5rem;
+        padding: 0 1.5rem;
+    }
+
+    .hdr__logo img {
+        height: 3.5rem;
+    }
+
+    .hdr__actions {
+        gap: 1rem;
+    }
+
+    .hdr__brand {
+        display: flex;
+    }
+}
+
+@media (min-width: 1280px) {
+    .hdr__bar {
+        gap: 1.5rem;
+    }
+
+    .hdr__burger {
+        display: none;
+    }
+
+    .hdr__brand-name {
+        font-size: 24px;
+        line-height: 26px;
+    }
+
+    .hdr__brand-sub {
+        font-size: 14px;
+        line-height: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hdr__logo img {
+        transition: none;
+    }
+}

@@ -1,0 +1,76 @@
+/* Layout: variables de color, base tipográfica y área de contenido.
+   Las variables viven en .lay y las usan todos los componentes. */
+
+.lay {
+  --background: #fff8f6;
+  --surface: #fff8f6;
+  --surface-low: #fff0ee;
+  --surface-container: #ffe9e5;
+  --white: #ffffff;
+  --on-surface: #2b1613;
+  --on-surface-variant: #594238;
+  --outline-variant: #e0c0b2;
+  --primary: #9e3d00;
+  --primary-container: #c64f00;
+  --primary-fixed: #ffdbcd;
+  --on-primary-fixed: #351000;
+  --secondary: #466732;
+  --error: #ba1a1a;
+  --error-container: #ffdad6;
+  --inverse-surface: #422a26;
+  --font-head: "Epilogue", sans-serif;
+  --font-body: "Plus Jakarta Sans", sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.lay *,
+.lay *::before,
+.lay *::after {
+  box-sizing: border-box;
+}
+
+.lay .material-symbols-outlined {
+  font-size: 20px;
+  line-height: 1;
+  user-select: none;
+}
+
+.lay a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.lay button {
+  font-family: inherit;
+}
+
+.lay-main {
+  flex: 1;
+  width: 100%;
+  padding: 1.5rem 1rem;
+}
+
+.lay-container {
+  max-width: 80rem;
+  margin: 0 auto;
+}
+
+.lay a:focus-visible,
+.lay button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .lay-main {
+    padding: 2rem 1.5rem;
+  }
+}

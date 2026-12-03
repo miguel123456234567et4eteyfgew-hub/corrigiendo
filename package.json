@@ -1,0 +1,14 @@
+{
+  "name": "artesanos-workspace",
+  "private": true,
+  "workspaces": [
+    "artesanos",
+    "artesanos/backend"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace=artesanos && node artesanos/backend/src/server.js.js",
+    "build": "npm run build --workspace=artesanos",
+    "lint": "npm run lint --workspace=artesanos",
+    "start": "node artesanos/backend/src/server.js.js"
+  }
+}

@@ -1,0 +1,638 @@
+.ver-page {
+  --surface: #fff8f6;
+  --surface-low: #fff0ee;
+  --surface-container: #ffe9e5;
+  --surface-high: #ffe2dd;
+  --white: #ffffff;
+  --on-surface: #2b1613;
+  --on-surface-variant: #594238;
+  --outline: #8c7166;
+  --outline-variant: #e0c0b2;
+  --primary: #9e3d00;
+  --primary-container: #c64f00;
+  --primary-fixed: #ffdbcd;
+  --secondary: #466732;
+  --secondary-container: #c4eba8;
+  --on-secondary-container: #4a6b35;
+  --tertiary: #7b5500;
+  --error: #ba1a1a;
+  --font-head: "Epilogue", sans-serif;
+  --font-body: "Plus Jakarta Sans", sans-serif;
+
+  box-sizing: border-box;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  background: radial-gradient(ellipse at top, var(--surface), var(--surface-low), var(--surface-high));
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ver-page *,
+.ver-page *::before,
+.ver-page *::after {
+  box-sizing: border-box;
+}
+
+.ver-page .material-symbols-outlined {
+  font-size: 18px;
+  line-height: 1;
+  user-select: none;
+}
+
+/* ===== Tarjeta ===== */
+.ver-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 64rem;
+  background: var(--white);
+  border-radius: 1.5rem;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+/* ===== Columna de marca (móvil: cabecera compacta) ===== */
+.ver-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.25rem;
+  overflow: hidden;
+  background: var(--surface-low);
+}
+.ver-brand > * {
+  position: relative;
+  z-index: 10;
+}
+.ver-brand > .ver-brand__blob {
+  position: absolute;
+  z-index: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0.3;
+  filter: blur(48px);
+}
+.ver-brand__blob--orange {
+  top: -6rem;
+  left: -6rem;
+  width: 18rem;
+  height: 18rem;
+  background: var(--primary-fixed);
+}
+.ver-brand__blob--green {
+  bottom: -6rem;
+  right: -3rem;
+  width: 16rem;
+  height: 16rem;
+  background: #c7eeab;
+}
+
+.ver-brand__head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+.ver-brand__logo {
+  flex-shrink: 0;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--surface-container);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.ver-brand__logo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  object-fit: cover;
+}
+.ver-brand__titles {
+  display: flex;
+  flex-direction: column;
+}
+.ver-brand__eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--primary);
+}
+.ver-brand__sede {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+.ver-pulse {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--secondary);
+}
+
+/* Intro, mascota y pie: solo escritorio */
+.ver-brand__intro,
+.ver-brand__mascot,
+.ver-brand__footer {
+  display: none;
+}
+
+/* ===== Columna del formulario ===== */
+.ver-form-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.25rem;
+  background: var(--white);
+}
+
+/* Progreso */
+.ver-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+.ver-progress__dots {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.ver-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.ver-dot--done {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.ver-dot--active {
+  background: var(--primary);
+  color: var(--white);
+}
+.ver-dot .material-symbols-outlined {
+  font-size: 14px;
+}
+.ver-line {
+  width: 2rem;
+  height: 0.25rem;
+  border-radius: 9999px;
+  background: var(--primary);
+}
+.ver-progress__text {
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  background: rgba(255, 219, 205, 0.5);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* Banner */
+.ver-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 226, 221, 0.6);
+}
+.ver-banner__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  background: var(--white);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.ver-banner h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.ver-banner p {
+  margin: 0.125rem 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+.ver-banner strong {
+  overflow-wrap: anywhere;
+  color: var(--on-surface);
+}
+
+/* ===== Formulario ===== */
+.ver-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.ver-field label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+
+/* OTP */
+.ver-otp {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+.ver-otp__input {
+  width: 100%;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--surface-low);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.ver-otp__input::placeholder {
+  color: var(--outline-variant);
+}
+.ver-otp__input:focus {
+  background: var(--white);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.ver-resend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0.25rem 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+.ver-resend button {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.ver-resend button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.ver-resend button:disabled {
+  color: var(--outline);
+  cursor: not-allowed;
+}
+.ver-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--tertiary);
+}
+.ver-timer .material-symbols-outlined {
+  font-size: 14px;
+}
+
+/* Inputs de contraseña */
+.ver-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ver-input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 2.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--surface-low);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: 16px; /* evita el zoom automático en iOS */
+  outline: none;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.ver-input::placeholder {
+  color: var(--outline-variant);
+}
+.ver-input:focus {
+  background: var(--white);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.ver-icon-left {
+  position: absolute;
+  left: 0.875rem;
+  color: var(--on-surface-variant);
+  pointer-events: none;
+}
+.ver-eye {
+  position: absolute;
+  right: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  background: none;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.ver-eye:hover {
+  color: var(--on-surface);
+}
+
+.ver-rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin: 0.375rem 0 0;
+  padding-left: 0.25rem;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+.ver-rule .material-symbols-outlined {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--outline);
+}
+.ver-rule.is-ok,
+.ver-rule.is-ok .material-symbols-outlined {
+  color: var(--secondary);
+}
+.ver-error {
+  margin: 0.375rem 0 0;
+  padding-left: 0.25rem;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* Botón */
+.ver-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--primary);
+  color: var(--white);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+.ver-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+.ver-btn:hover:not(:disabled) {
+  background: var(--primary-container);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.12);
+}
+.ver-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.ver-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Navegación */
+.ver-nav {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+}
+.ver-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  text-decoration: none;
+  transition: color 0.15s, background 0.15s;
+}
+.ver-back .material-symbols-outlined {
+  font-size: 18px;
+}
+.ver-back:hover {
+  color: var(--primary);
+  background: var(--surface-low);
+}
+
+/* Foco visible para teclado */
+.ver-btn:focus-visible,
+.ver-eye:focus-visible,
+.ver-back:focus-visible,
+.ver-resend button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   >= 640px (tablet)
+   ============================================================ */
+@media (min-width: 640px) {
+  .ver-page { padding: 1.5rem; }
+  .ver-brand { padding: 2rem; }
+  .ver-form-side { padding: 2.5rem; }
+  .ver-otp { gap: 0.75rem; }
+  .ver-banner h2 { font-size: 16px; line-height: 24px; }
+}
+
+/* ============================================================
+   >= 1024px (escritorio): columnas 5/12 y 7/12
+   ============================================================ */
+@media (min-width: 1024px) {
+  .ver-page { padding: 2rem; }
+  .ver-card {
+    flex-direction: row;
+    min-height: 46rem; /* mismo alto que las demás pantallas */
+  }
+  .ver-brand {
+    flex: 5 1 0;
+    min-width: 0;
+    padding: 2rem;
+  }
+  .ver-form-side {
+    flex: 7 1 0;
+    min-width: 0;
+    padding: 2.5rem;
+  }
+
+  .ver-brand__top {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .ver-brand__logo {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+  .ver-brand__intro {
+    display: block;
+    padding-top: 0.5rem;
+  }
+  .ver-brand__intro h1 {
+    margin: 0;
+    font-family: var(--font-head);
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .ver-brand__intro p {
+    margin: 0.375rem 0 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--on-surface-variant);
+  }
+
+  .ver-brand__mascot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 1rem 0;
+  }
+  .ver-bubble {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    padding: 1rem;
+    border-radius: 1rem;
+    background: var(--white);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    text-align: left;
+  }
+  .ver-bubble__icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 20px !important;
+    color: var(--primary);
+    font-variation-settings: "FILL" 1;
+  }
+  .ver-bubble p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .ver-bubble__notch {
+    position: absolute;
+    bottom: -0.5rem;
+    left: 3rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 2px;
+    background: var(--white);
+    transform: rotate(45deg);
+  }
+  .ver-mascot {
+    width: auto;
+    height: 13rem;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.12));
+    transition: transform 0.3s;
+  }
+  .ver-mascot:hover { transform: scale(1.05); }
+
+  .ver-brand__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.5rem;
+    font-size: 12px;
+    color: var(--on-surface-variant);
+  }
+  .ver-secure {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 500;
+  }
+  .ver-secure .material-symbols-outlined {
+    font-size: 16px;
+    color: var(--secondary);
+    font-variation-settings: "FILL" 1;
+  }
+  .ver-step-pill {
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    background: var(--surface-container);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ver-btn,
+  .ver-input,
+  .ver-otp__input,
+  .ver-mascot {
+    transition: none;
+  }
+}

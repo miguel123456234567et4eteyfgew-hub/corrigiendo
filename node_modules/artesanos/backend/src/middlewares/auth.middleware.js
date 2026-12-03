@@ -1,0 +1,38 @@
+const jwt = require('jsonwebtoken');
+const { getUserPool } = require('../config/postgres');
+const { getPgPassword } = require('../utils/pgCredentials');
+
+function authenticate(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Token no proporcionado' });
+  }
+
+  try {
+    const token = authHeader.split(' ')[1];
+    getPgUsername(payload.rol_usuario, payload.idcedula)
+    req.user = payload;
+    req.db = getUserPool(
+      payload.pg_user,
+      getPgPassword(payload.rol_usuario, payload.idcedula)
+    );
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Token inválido o expirado' });
+  }
+}
+
+function authorizeRoles(...allowedRoles) {
+  return (req, res, next) => {
+    const userRole = req.user?.rol_usuario?.toLowerCase();
+    const allowed = allowedRoles.map((r) => r.toLowerCase());
+    if (!userRole || !allowed.includes(userRole)) {
+      return res.status(403).json({
+        error: `Acceso denegado. Se requiere rol: ${allowedRoles.join(', ')}`,
+      });
+    }
+    next();
+  };
+}
+
+module.exports = { authenticate, authorizeRoles };

@@ -1,0 +1,23 @@
+/* Fondo y caja de las ventanas modales. El contenido (encabezado, cuerpo, botones)
+   lo estiliza cada página con su propio prefijo. */
+.mdl {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  padding: 1rem;
+  background: rgba(66, 42, 38, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+.mdl__box {
+  width: 100%;
+  margin: auto; /* centra, y si el contenido es alto permite hacer scroll */
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+.mdl__box--sm { max-width: 26rem; }
+.mdl__box--md { max-width: 32rem; }
+.mdl__box--lg { max-width: 42rem; }

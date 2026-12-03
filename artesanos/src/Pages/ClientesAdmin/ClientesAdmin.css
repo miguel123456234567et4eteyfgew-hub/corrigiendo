@@ -1,0 +1,637 @@
+/* ==========================================================================
+   TOKENS DE COLOR Y FUENTES DEL SISTEMA
+   ========================================================================== */
+:root {
+  --bg-background: #fff8f6;
+  --on-background: #2b1613;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #fff0ee;
+  --surface-container: #ffe9e5;
+  --surface-container-high: #ffe2dd;
+  --on-surface: #2b1613;
+  --on-surface-variant: #594238;
+
+  --primary: #9e3d00;
+  --primary-fixed: #ffdbcd;
+  --primary-fixed-dim: #ffb595;
+  --on-primary-fixed: #351000;
+
+  --secondary: #466732;
+  --secondary-fixed: #c7eeab;
+  --on-secondary-fixed: #092100;
+
+  --tertiary-fixed: #ffdead;
+  --on-tertiary-fixed: #281900;
+
+  --outline: #8c7166;
+
+  --font-system: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+.apl-main {
+  background-color: var(--bg-background);
+  color: var(--on-background);
+  font-family: var(--font-system);
+  min-height: 100vh;
+  padding: 1rem;
+  overflow-x: hidden;
+}
+
+.apl-main * {
+  box-sizing: border-box;
+}
+
+.apl-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-bottom: 3rem;
+}
+
+/* Íconos Material Symbols */
+.apl-main .material-symbols-outlined {
+  line-height: 1;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.icon-18 {
+  font-size: 18px !important;
+}
+
+.text-primary {
+  color: var(--primary);
+}
+
+.text-outline {
+  color: var(--outline);
+}
+
+.text-muted {
+  color: var(--on-surface-variant);
+}
+
+.bg-secondary {
+  background-color: var(--secondary);
+}
+
+.bg-outline {
+  background-color: var(--outline);
+}
+
+/* ==========================================================================
+   ENCABEZADO (MOBILE FIRST)
+   ========================================================================== */
+.apl-page-header {
+  margin-bottom: 1.25rem;
+}
+
+.apl-page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 28px;
+  color: var(--on-surface);
+  letter-spacing: -0.015em;
+}
+
+.apl-page-subtitle {
+  margin: 0.375rem 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--on-surface-variant);
+}
+
+/* ==========================================================================
+   TARJETAS DE MÉTRICAS (MOBILE FIRST)
+   ========================================================================== */
+.apl-metrics-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0 auto 1.25rem;
+}
+
+.apl-metric-card {
+  width: 100%;
+  background-color: var(--surface-container-lowest);
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(66, 42, 38, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.apl-metric-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.apl-metric-icon.active {
+  background-color: var(--secondary-fixed);
+  color: var(--on-secondary-fixed);
+}
+
+.apl-metric-icon.inactive {
+  background-color: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+
+.apl-metric-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--on-surface-variant);
+}
+
+.apl-metric-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--on-surface);
+}
+
+.apl-metric-watermark {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  font-size: 56px !important;
+  color: var(--surface-container-high);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   BUSCADOR Y PESTAÑAS (MOBILE FIRST)
+   ========================================================================== */
+.apl-toolbar {
+  background-color: var(--surface-container-lowest);
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(66, 42, 38, 0.06);
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.apl-search-box {
+  position: relative;
+  width: 100%;
+}
+
+.apl-search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--on-surface-variant);
+  font-size: 20px !important;
+  pointer-events: none;
+}
+
+.apl-search-input {
+  width: 100%;
+  padding: 0.625rem 2.25rem 0.625rem 2.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  background-color: var(--surface-container-low);
+  color: var(--on-surface);
+  font-family: inherit;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.apl-search-input::placeholder {
+  color: rgba(89, 66, 56, 0.6);
+}
+
+.apl-search-input:focus {
+  outline: none;
+  background-color: var(--surface-container-lowest);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(158, 61, 0, 0.15);
+}
+
+.apl-clear-search {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+}
+
+.apl-clear-search:hover {
+  color: var(--primary);
+}
+
+.apl-filter-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background-color: var(--surface-container-low);
+  border-radius: 0.5rem;
+  overflow-x: auto;
+}
+
+.apl-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.45rem 0.625rem;
+  border-radius: 0.375rem;
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.apl-tab:hover {
+  color: var(--on-surface);
+}
+
+.apl-tab.active {
+  background-color: var(--surface-container-lowest);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.apl-tab-badge {
+  padding: 0.1rem 0.4rem;
+  border-radius: 9999px;
+  background-color: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: 11px;
+}
+
+.apl-tab.active .apl-tab-badge {
+  background-color: var(--surface-container);
+  color: var(--primary);
+}
+
+.apl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   TABLA RESPONSIVE PURA POR CSS (MOBILE FIRST: FILAS APILADAS)
+   ========================================================================== */
+.apl-table-card {
+  background-color: var(--surface-container-lowest);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(66, 42, 38, 0.06);
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+.apl-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.apl-table thead {
+  display: none;
+}
+
+.apl-table tbody {
+  display: flex;
+  flex-direction: column;
+}
+
+.apl-table-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1rem;
+  border-top: 1px solid rgba(255, 233, 229, 0.7);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.apl-table-row:first-child {
+  border-top: none;
+}
+
+.apl-table-row:hover {
+  background-color: rgba(255, 240, 238, 0.45);
+}
+
+.apl-table-row.row-inactive {
+  opacity: 0.85;
+}
+
+.apl-table td {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0;
+}
+
+.apl-table td::before {
+  content: attr(data-label);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--on-surface-variant);
+}
+
+.apl-table td[data-label="Comensal / Cliente"]::before {
+  display: none;
+}
+
+.apl-client-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.apl-client-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.avatar-primary-fixed {
+  background-color: var(--primary-fixed);
+  color: var(--on-primary-fixed);
+}
+
+.avatar-tertiary-fixed {
+  background-color: var(--tertiary-fixed);
+  color: var(--on-tertiary-fixed);
+}
+
+.avatar-primary-dim {
+  background-color: var(--primary-fixed-dim);
+  color: var(--on-primary-fixed);
+}
+
+.avatar-secondary-fixed {
+  background-color: var(--secondary-fixed);
+  color: var(--on-secondary-fixed);
+}
+
+.avatar-neutral {
+  background-color: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+
+.apl-client-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.apl-client-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.15s ease;
+}
+
+.apl-table-row:hover .apl-client-name {
+  color: var(--primary);
+}
+
+.apl-client-email {
+  display: block;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apl-phone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--on-surface);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.5rem;
+  transition: all 0.15s ease;
+}
+
+.apl-phone-link:hover {
+  color: var(--primary);
+  background-color: var(--surface-container);
+}
+
+.apl-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.225rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.status-active {
+  background-color: var(--secondary-fixed);
+  color: var(--on-secondary-fixed);
+}
+
+.status-inactive {
+  background-color: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+
+.apl-empty-state {
+  background-color: var(--surface-container-lowest);
+  padding: 2rem 1rem;
+  border-radius: 0.75rem;
+  text-align: center;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+}
+
+/* ==========================================================================
+   BREAKPOINT SM (640px+): MÉTRICAS EN FILA
+   ========================================================================== */
+@media (min-width: 640px) {
+  .apl-main {
+    padding: 1.25rem;
+  }
+
+  .apl-metrics-grid {
+    flex-direction: row;
+    max-width: 42rem;
+    gap: 1rem;
+  }
+
+  .apl-metric-card {
+    flex: 1;
+    padding: 1rem;
+  }
+
+  .apl-metric-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .apl-metric-value {
+    font-size: 20px;
+    line-height: 28px;
+  }
+}
+
+/* ==========================================================================
+   BREAKPOINT MD (768px+): BARRA HORIZONTAL Y TABLA CLÁSICA
+   ========================================================================== */
+@media (min-width: 768px) {
+  .apl-main {
+    padding: 1.5rem;
+  }
+
+  .apl-page-title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .apl-page-subtitle {
+    font-size: 15px;
+    line-height: 22px;
+    max-width: 42rem;
+  }
+
+  .apl-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .apl-search-box {
+    max-width: 32rem;
+  }
+
+  .apl-search-input {
+    font-size: 15px;
+  }
+
+  .apl-filter-tabs {
+    justify-content: flex-start;
+    gap: 0.375rem;
+  }
+
+  .apl-tab {
+    flex: initial;
+    padding: 0.4rem 0.875rem;
+  }
+
+  .apl-table thead {
+    display: table-header-group;
+  }
+
+  .apl-table thead tr {
+    background-color: rgba(255, 240, 238, 0.7);
+    color: var(--on-surface-variant);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .apl-table th {
+    padding: 0.875rem 1.5rem;
+  }
+
+  .apl-table th.text-center,
+  .apl-table td.text-center {
+    text-align: center;
+  }
+
+  .apl-table tbody {
+    display: table-row-group;
+  }
+
+  .apl-table-row {
+    display: table-row;
+    padding: 0;
+  }
+
+  .apl-table td {
+    display: table-cell;
+    padding: 1rem 1.5rem;
+    vertical-align: middle;
+  }
+
+  .apl-table td::before {
+    display: none;
+  }
+
+  .apl-client-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+
+  .apl-client-name {
+    font-size: 16px;
+  }
+
+  .apl-client-email {
+    font-size: 13px;
+  }
+
+  .apl-phone-link {
+    font-size: 15px;
+    padding: 0.35rem 0.65rem;
+  }
+
+  .apl-status-badge {
+    font-size: 12px;
+    padding: 0.25rem 0.75rem;
+  }
+}

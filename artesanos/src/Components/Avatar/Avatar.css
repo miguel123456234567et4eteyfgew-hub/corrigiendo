@@ -1,0 +1,27 @@
+/* Avatar: círculo con las iniciales del usuario. */
+
+.avt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: var(--white);
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(66, 42, 38, 0.12);
+    user-select: none;
+    transition: box-shadow 0.15s;
+}
+
+.avt--md {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 14px;
+}
+
+.avt--sm {
+    width: 2rem;
+    height: 2rem;
+    font-size: 12px;
+}

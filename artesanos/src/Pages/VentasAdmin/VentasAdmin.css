@@ -1,0 +1,991 @@
+/* ==========================================================================
+   VARIABLES DE DISEÑO (PALETA ARTESANOS PIZZA LABOYANA)
+   ========================================================================== */
+:root {
+    --surface: #fff8f6;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #fff0ee;
+    --surface-container: #ffe9e5;
+    --surface-container-high: #ffe2dd;
+    --on-surface: #2b1613;
+    --on-surface-variant: #594238;
+
+    --primary: #9e3d00;
+    --on-primary: #ffffff;
+    --primary-container: #c64f00;
+    --on-primary-container: #fffbff;
+    --primary-fixed: #ffdbcd;
+
+    --secondary: #466732;
+    --on-secondary: #ffffff;
+    --secondary-fixed: #c7eeab;
+    --secondary-container: #c4eba8;
+    --on-secondary-fixed: #092100;
+
+    --tertiary-fixed: #ffdead;
+    --on-tertiary-fixed: #281900;
+
+    --error: #ba1a1a;
+    --error-container: #ffdad6;
+    --on-error-container: #93000a;
+
+    --font-system: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+.apv-main {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-system);
+    min-height: 100vh;
+    padding: 1rem;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+}
+
+.apv-main * {
+    box-sizing: border-box;
+}
+
+.apv-container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Utilidades de íconos y colores */
+.apv-main .material-symbols-outlined {
+    line-height: 1;
+    vertical-align: middle;
+    user-select: none;
+}
+
+.icon-14 {
+    font-size: 14px !important;
+}
+
+.icon-16 {
+    font-size: 16px !important;
+}
+
+.icon-18 {
+    font-size: 18px !important;
+}
+
+.icon-20 {
+    font-size: 20px !important;
+}
+
+.text-secondary {
+    color: var(--secondary);
+}
+
+.bg-primary {
+    background-color: var(--primary);
+}
+
+.bg-secondary {
+    background-color: var(--secondary);
+}
+
+.apv-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+   ENCABEZADO EJECUTIVO (BASE MÓVIL)
+   ========================================================================== */
+.apv-header-card {
+    background-color: var(--surface-container-low);
+    padding: 1rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.apv-header-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.apv-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 30px;
+    color: var(--on-surface);
+    letter-spacing: -0.015em;
+}
+
+.apv-subtitle {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--on-surface-variant);
+}
+
+/* ==========================================================================
+   SELECTOR DE SEDES (BASE MÓVIL)
+   ========================================================================== */
+.apv-sede-bar {
+    background-color: var(--surface-container-lowest);
+    padding: 0.35rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.06);
+}
+
+.apv-sede-group {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    background-color: var(--surface-container-low);
+    border-radius: 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.apv-sede-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.375rem;
+    border: none;
+    background: transparent;
+    color: var(--on-surface-variant);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.apv-sede-pill:hover {
+    color: var(--on-surface);
+    background-color: var(--surface-container);
+}
+
+.apv-sede-pill.active {
+    background-color: var(--surface-container-lowest);
+    color: var(--primary);
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.apv-sede-pill.active.highlight {
+    background-color: var(--primary);
+    color: var(--on-primary);
+}
+
+/* ==========================================================================
+   TARJETAS KPI (BASE MÓVIL: 1 COLUMNA)
+   ========================================================================== */
+.apv-kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.apv-kpi-card {
+    background-color: var(--surface-container-lowest);
+    padding: 1.125rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.06);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+}
+
+.apv-kpi-decor {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 5.5rem;
+    height: 5.5rem;
+    background-color: rgba(255, 219, 205, 0.25);
+    border-bottom-left-radius: 9999px;
+    pointer-events: none;
+}
+
+.apv-kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.apv-kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--on-surface-variant);
+}
+
+.apv-kpi-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.apv-kpi-icon.primary {
+    background-color: rgba(158, 61, 0, 0.1);
+    color: var(--primary);
+}
+
+.apv-kpi-icon.secondary {
+    background-color: rgba(70, 103, 50, 0.15);
+    color: var(--secondary);
+}
+
+.apv-kpi-body {
+    margin-top: 0.875rem;
+}
+
+.apv-kpi-value {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 34px;
+    color: var(--on-surface);
+    letter-spacing: -0.015em;
+}
+
+.apv-kpi-value.primary {
+    color: var(--primary);
+}
+
+.apv-kpi-foot {
+    margin: 0.5rem 0 0;
+    padding-top: 0.25rem;
+    font-size: 12px;
+    color: rgba(89, 66, 56, 0.8);
+}
+
+.apv-kpi-breakdown {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.375rem;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--on-surface-variant);
+}
+
+/* ==========================================================================
+   BANNER GUÍA DIARIA / MASCOTA (BASE MÓVIL: CENTRADO EN COLUMNA)
+   ========================================================================== */
+.apv-tip-banner {
+    background: linear-gradient(to right,
+            var(--surface-container-high),
+            var(--surface-container-low),
+            var(--surface-container));
+    padding: 1.125rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.apv-mascot-box {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.apv-mascot-frame {
+    width: 104px;
+    height: 104px;
+    border-radius: 1rem;
+    background-color: var(--surface-container-lowest);
+    padding: 0.5rem;
+    box-shadow: 0 4px 10px rgba(62, 39, 35, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.apv-mascot-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.apv-mascot-badge {
+    position: absolute;
+    bottom: -8px;
+    right: -8px;
+    background-color: var(--secondary);
+    color: var(--on-secondary);
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.apv-tip-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    text-align: center;
+    flex: 1;
+}
+
+.apv-tip-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.apv-tip-pill {
+    background-color: rgba(158, 61, 0, 0.1);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+}
+
+.apv-tip-sub {
+    font-size: 12px;
+    color: var(--on-surface-variant);
+}
+
+.apv-tip-quote {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 22px;
+    color: var(--on-surface);
+}
+
+.apv-tip-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--on-surface-variant);
+}
+
+.apv-protocol-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.5rem;
+    border: none;
+    background-color: var(--surface-container-lowest);
+    color: var(--primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.08);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.apv-protocol-btn:hover {
+    background-color: var(--surface);
+}
+
+/* ==========================================================================
+   PANEL DE FILTROS AVANZADOS (BASE MÓVIL)
+   ========================================================================== */
+.apv-filters-card {
+    background-color: var(--surface-container-lowest);
+    padding: 1rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.apv-filters-top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.apv-search-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.apv-search-icon {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--on-surface-variant);
+    font-size: 20px !important;
+    pointer-events: none;
+}
+
+.apv-search-input {
+    width: 100%;
+    padding: 0.625rem 1rem 0.625rem 2.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    background-color: var(--surface-container-low);
+    color: var(--on-surface);
+    font-family: inherit;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+.apv-search-input::placeholder {
+    color: rgba(89, 66, 56, 0.7);
+}
+
+.apv-search-input:focus {
+    outline: none;
+    border-color: rgba(158, 61, 0, 0.45);
+    box-shadow: 0 0 0 2px rgba(158, 61, 0, 0.15);
+}
+
+.apv-period-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    width: 100%;
+}
+
+.apv-period-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+    margin-right: 0.25rem;
+}
+
+.apv-period-btn {
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.5rem;
+    border: none;
+    background-color: var(--surface-container);
+    color: var(--on-surface-variant);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.apv-period-btn.with-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.apv-period-btn:hover {
+    color: var(--on-surface);
+}
+
+.apv-period-btn.active {
+    background-color: var(--primary-container);
+    color: var(--on-primary-container);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.apv-selects-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.625rem;
+    padding-top: 0.25rem;
+}
+
+.apv-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.apv-field-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--on-surface-variant);
+}
+
+.apv-select {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    background-color: var(--surface-container-low);
+    color: var(--on-surface);
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.apv-select:focus {
+    outline: none;
+    border-color: rgba(158, 61, 0, 0.45);
+    box-shadow: 0 0 0 2px rgba(158, 61, 0, 0.15);
+}
+
+/* ==========================================================================
+   TABLA DE VENTAS RESPONSIVE PURA POR CSS (MOBILE FIRST: FILAS APILADAS)
+   ========================================================================== */
+.apv-table-card {
+    background-color: var(--surface-container-lowest);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(62, 39, 35, 0.06);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.apv-table-topbar {
+    padding: 0.875rem 1rem;
+    background-color: var(--surface-container-low);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.apv-table-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.apv-table-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--on-surface);
+}
+
+.apv-count-badge {
+    padding: 0.15rem 0.625rem;
+    border-radius: 9999px;
+    background-color: rgba(158, 61, 0, 0.1);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.apv-sync-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 12px;
+    color: var(--on-surface-variant);
+}
+
+.apv-table-responsive {
+    width: 100%;
+}
+
+.apv-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.apv-table thead {
+    display: none;
+}
+
+.apv-table tbody {
+    display: flex;
+    flex-direction: column;
+}
+
+.apv-sale-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 1rem;
+    border-top: 1px solid rgba(255, 233, 229, 0.8);
+    transition: background-color 0.15s ease;
+}
+
+.apv-sale-row:first-child {
+    border-top: none;
+}
+
+.apv-sale-row:hover {
+    background-color: rgba(255, 240, 238, 0.6);
+}
+
+.apv-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0;
+    font-size: 14px;
+}
+
+.apv-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--on-surface-variant);
+    flex-shrink: 0;
+}
+
+/* Celdas internas */
+.apv-invoice-code {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.apv-order-chip {
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.25rem;
+    background-color: var(--surface-container);
+    color: var(--on-surface-variant);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.apv-sede-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.apv-sede-name {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.apv-cashier-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.apv-cashier-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.avatar-primary-soft {
+    background-color: var(--surface-container-high);
+    color: var(--primary);
+}
+
+.avatar-secondary-soft {
+    background-color: var(--secondary-fixed);
+    color: var(--on-secondary-fixed);
+}
+
+.avatar-tertiary-soft {
+    background-color: var(--tertiary-fixed);
+    color: var(--on-tertiary-fixed);
+}
+
+.apv-cashier-info {
+    display: flex;
+    flex-direction: column;
+    text-align: right;
+}
+
+.apv-cashier-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--on-surface);
+}
+
+.apv-cashier-role {
+    font-size: 10px;
+    color: var(--on-surface-variant);
+}
+
+.apv-client-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--on-surface);
+}
+
+.apv-date-text {
+    font-size: 12px;
+    color: var(--on-surface-variant);
+}
+
+.apv-payment-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.badge-payment-nequi {
+    background-color: var(--surface-container);
+    color: var(--primary);
+}
+
+.badge-payment-efectivo {
+    background-color: rgba(199, 238, 171, 0.55);
+    color: var(--secondary);
+}
+
+.badge-payment-tarjeta {
+    background-color: var(--tertiary-fixed);
+    color: var(--on-tertiary-fixed);
+}
+
+.apv-amount-text {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--on-surface);
+}
+
+.apv-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.625rem;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status-cobrada {
+    background-color: var(--secondary-container);
+    color: var(--on-secondary-fixed);
+}
+
+.status-revision {
+    background-color: var(--tertiary-fixed);
+    color: var(--on-tertiary-fixed);
+}
+
+.status-anulada {
+    background-color: var(--error-container);
+    color: var(--on-error-container);
+}
+
+.apv-audit-btn {
+    padding: 0.375rem;
+    border: none;
+    background: transparent;
+    border-radius: 0.5rem;
+    color: var(--primary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease;
+}
+
+.apv-audit-btn:hover {
+    background-color: var(--surface-container-high);
+}
+
+.apv-empty-state {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: var(--on-surface-variant);
+    font-size: 14px;
+}
+
+/* ==========================================================================
+   BREAKPOINT SM (640px+): KPIs EN 2 COLUMNAS Y SELECTORES EN 3 COLUMNAS
+   ========================================================================== */
+@media (min-width: 640px) {
+    .apv-main {
+        padding: 1.25rem;
+    }
+
+    .apv-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: 42rem;
+        gap: 1rem;
+    }
+
+    .apv-selects-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+}
+
+/* ==========================================================================
+   BREAKPOINT MD (768px+): HEADER, BANNER Y FILTROS EN FILA
+   ========================================================================== */
+@media (min-width: 768px) {
+    .apv-main {
+        padding: 1.5rem;
+    }
+
+    .apv-container {
+        gap: 1.5rem;
+    }
+
+    .apv-header-card {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 1.5rem;
+    }
+
+    .apv-title {
+        font-size: 32px;
+        line-height: 40px;
+    }
+
+    .apv-subtitle {
+        font-size: 15px;
+        line-height: 22px;
+        max-width: 42rem;
+    }
+
+    .apv-kpi-value {
+        font-size: 34px;
+        line-height: 42px;
+    }
+
+    .apv-tip-banner {
+        flex-direction: row;
+        padding: 1.5rem;
+        gap: 1.5rem;
+    }
+
+    .apv-mascot-frame {
+        width: 124px;
+        height: 124px;
+    }
+
+    .apv-tip-content {
+        text-align: left;
+    }
+
+    .apv-tip-tags {
+        justify-content: flex-start;
+    }
+
+    .apv-tip-quote {
+        font-size: 18px;
+        line-height: 26px;
+    }
+
+    .apv-filters-card {
+        padding: 1.5rem;
+        gap: 1rem;
+    }
+
+    .apv-filters-top {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .apv-search-wrap {
+        width: 24rem;
+    }
+
+    .apv-period-group {
+        width: auto;
+    }
+}
+
+/* ==========================================================================
+   BREAKPOINT LG (1024px+): TABLA COMPLETA DE ESCRITORIO
+   ========================================================================== */
+@media (min-width: 1024px) {
+    .apv-table-responsive {
+        overflow-x: auto;
+    }
+
+    .apv-table thead {
+        display: table-header-group;
+    }
+
+    .apv-table thead tr {
+        background-color: rgba(255, 226, 221, 0.6);
+        color: var(--on-surface-variant);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .apv-table th {
+        padding: 0.875rem 1rem;
+        white-space: nowrap;
+    }
+
+    .apv-table th.text-right,
+    .apv-table td.text-right {
+        text-align: right;
+    }
+
+    .apv-table th.text-center,
+    .apv-table td.text-center {
+        text-align: center;
+    }
+
+    .apv-table tbody {
+        display: table-row-group;
+    }
+
+    .apv-sale-row {
+        display: table-row;
+        padding: 0;
+    }
+
+    .apv-table td {
+        display: table-cell;
+        padding: 0.875rem 1rem;
+        vertical-align: middle;
+        font-size: 14px;
+    }
+
+    .apv-table td::before {
+        display: none;
+    }
+
+    .apv-cashier-info {
+        text-align: left;
+    }
+
+    .apv-amount-text {
+        font-size: 16px;
+    }
+}
