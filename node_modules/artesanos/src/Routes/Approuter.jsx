@@ -70,6 +70,7 @@ const AppRouter = () => {
                         <Route path="/proveedores" element={<Proveedores />} />
                         <Route path="/pedidos-proveedores" element={<SinEndpointDisponible titulo="Pedidos a proveedores" />} />
                         <Route path="/reportes" element={<Reportes />} />
+                        <Route path="/comandas/admin" element={<Comandas />} />
                         <Route path="/ordenes/admin" element={<OrdenesAdmin />} />
                         <Route path="/inventarios/admin" element={<Inventarios />} />
                     </Route>

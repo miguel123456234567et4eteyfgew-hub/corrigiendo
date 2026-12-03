@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import "material-symbols/outlined.css";
 import {
+    actualizarUsuario,
     asignarSedeTrabajador,
     finalizarAsignacionSede,
     inhabilitarUsuario,
     obtenerAsignacionesSede,
+    obtenerCatalogosAdmin,
+    obtenerSedes,
     obtenerUsuarios,
     registrarUsuario,
 } from "../../services/adminService";
 import { CARGO_IDS, ESTADO_TRABAJADOR_IDS, ROL_IDS } from "../../services/catalogos";
-import { formatearCedula } from "../../Utils/formato";
+import { formatearCedula, formatearTelefono } from "../../Utils/formato";
 import "./Trabajadores.css";
 
 const ROLES_CATALOGO = [
@@ -41,12 +44,33 @@ const iniciales = (nombre = "") =>
 const infoRol = (rol) =>
     ROLES_CATALOGO.find((r) => r.valor.toLowerCase() === String(rol).toLowerCase()) || ROLES_CATALOGO[0];
 
+const normalizarClaveCatalogo = (valor = "") =>
+    String(valor || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase();
+
 const claveEstado = (estado = "") => {
-    const e = estado.toLowerCase();
+    const e = normalizarClaveCatalogo(estado);
     if (e.includes("renunc")) return "renuncio";
     if (e.includes("desped")) return "despedido";
     if (e.includes("inact")) return "inactivo";
     return "activo";
+};
+
+const dividirNombreCompleto = (nombreCompleto = "") => {
+    const partes = String(nombreCompleto || "").trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) return { pNombre: "", sNombre: "", pApellido: "", sApellido: "" };
+    if (partes.length === 1) return { pNombre: partes[0], sNombre: "", pApellido: "", sApellido: "" };
+    if (partes.length === 2) return { pNombre: partes[0], sNombre: "", pApellido: partes[1], sApellido: "" };
+    if (partes.length === 3) return { pNombre: partes[0], sNombre: "", pApellido: partes[1], sApellido: partes[2] };
+    return {
+        pNombre: partes[0],
+        sNombre: partes[1],
+        pApellido: partes[2],
+        sApellido: partes.slice(3).join(" "),
+    };
 };
 
 const fechaCorta = (iso) => {
@@ -120,6 +144,7 @@ const ModalNuevoTrabajador = ({ onCerrar, onCreado, rolesCatalogo, cargosCatalog
         setGuardando(true);
 
         try {
+            const rolOption = ROLES_CATALOGO.find((r) => r.valor.toLowerCase() === form.rolClave);
             const rolMatch = rolesCatalogo[form.rolClave] ?? ROL_IDS[form.rolClave] ?? ROL_IDS.mesero;
             const cargoMatch = cargosCatalogo[form.rolClave] ?? CARGO_IDS[form.rolClave] ?? CARGO_IDS.mesero;
 
@@ -136,6 +161,9 @@ const ModalNuevoTrabajador = ({ onCerrar, onCreado, rolesCatalogo, cargosCatalog
                 nombre_usuario: form.nombre_usuario.trim(),
                 contrasenia: form.contrasenia,
                 idrolusuario: rolMatch,
+                rol_nombre: rolOption?.opcion || form.rolClave,
+                cargo_nombre: rolOption?.opcion || form.rolClave,
+                estado_nombre: "Activo",
             });
 
             await onCreado();
@@ -278,13 +306,14 @@ const ModalConsulta = ({ t, onCerrar, onGestionar }) => {
                 </section>
 
                 <section>
-                    <h3 className="tra-seccion"><Icono nombre="account_box" />2. Usuario y sede actual</h3>
+                    <h3 className="tra-seccion"><Icono nombre="account_box" />2. Usuario, contacto y sede actual</h3>
                     <div className="tra-datos">
                         <Dato rotulo="Usuario en sistema">
                             <Icono nombre="alternate_email" className="tra-texto-primario" />
                             <span className="tra-texto-primario">{t.username}</span>
                         </Dato>
                         <Dato rotulo="Correo registrado">{t.email || "—"}</Dato>
+                        <Dato rotulo="Teléfono">{t.telefono ? formatearTelefono(t.telefono) : "—"}</Dato>
                         <Dato rotulo="Acceso a software">
                             <span className={`tra-acceso ${t.cuenta ? "tra-acceso--ok" : "tra-acceso--no"}`}>
                                 <Icono nombre={t.cuenta ? "check_circle" : "block"} />
@@ -359,6 +388,8 @@ const PanelSedes = ({ t, sedesDisponibles, onRecargar }) => {
     const [procesando, setProcesando] = useState(false);
     const [mensaje, setMensaje] = useState(null);
 
+    const sedeSeleccionada = idsedeNueva || (sedesDisponibles[0]?.idsede ? String(sedesDisponibles[0].idsede) : "");
+
     const finalizar = async () => {
         if (!vigente || !fechaFin) return;
         setProcesando(true);
@@ -377,13 +408,13 @@ const PanelSedes = ({ t, sedesDisponibles, onRecargar }) => {
 
     const asignar = async (e) => {
         e.preventDefault();
-        if (!idsedeNueva) return;
+        if (!sedeSeleccionada) return;
         setProcesando(true);
         setMensaje(null);
         try {
             await asignarSedeTrabajador({
                 idcedula: t.cedula,
-                idsede: Number(idsedeNueva),
+                idsede: Number(sedeSeleccionada),
                 fechainicio: fechaInicioNueva || hoy,
             });
             setMensaje({ tipo: "ok", texto: "Colaborador asignado a la sede correctamente." });
@@ -494,13 +525,14 @@ const PanelSedes = ({ t, sedesDisponibles, onRecargar }) => {
                         {sedesDisponibles.length > 0 ? (
                             <select
                                 className="tra-input"
-                                value={idsedeNueva}
+                                value={sedeSeleccionada}
                                 onChange={(e) => setIdsedeNueva(e.target.value)}
                                 required
                             >
                                 {sedesDisponibles.map((s) => (
                                     <option key={s.idsede} value={s.idsede}>
                                         {s.nombre_sede}
+                                        {s.estado_sede === "Inactivo" ? " (Inactiva)" : ""}
                                     </option>
                                 ))}
                             </select>
@@ -633,13 +665,213 @@ const PanelSeguridad = ({ t, onRecargar }) => {
     );
 };
 
+const estadoLaboralTexto = (estadoTexto = "") => {
+    const clave = claveEstado(estadoTexto);
+    if (clave === "renuncio") return "Renunció";
+    if (clave === "inactivo") return "Inactivo";
+    if (clave === "despedido") return "Despedido";
+    return "Activo";
+};
+
+const estadoLaboralId = (estadoTexto = "", estadosCatalogo = {}) => {
+    const clave = claveEstado(estadoTexto);
+    return estadosCatalogo[clave] ?? ESTADO_TRABAJADOR_IDS[clave] ?? ESTADO_TRABAJADOR_IDS.activo;
+};
+
+const buildFormEditar = (t) => {
+    const rolInicialClave = ROLES_CATALOGO.some((r) => r.valor.toLowerCase() === String(t.rol).toLowerCase())
+        ? String(t.rol).toLowerCase()
+        : "mesero";
+
+    return {
+        primer_nombre: t.primerNombre || "",
+        segundo_nombre: t.segundoNombre || "",
+        primer_apellido: t.primerApellido || "",
+        segundo_apellido: t.segundoApellido || "",
+        correo: t.email || "",
+        telefono: t.telefono || "",
+        nombre_usuario: t.username || "",
+        rolClave: rolInicialClave,
+        estado: estadoLaboralTexto(t.estado),
+    };
+};
+
+const PanelEditarTrabajador = ({ t, rolesCatalogo, cargosCatalogo, estadosCatalogo, onRecargar, onGuardadoExitoso }) => {
+    const [form, setForm] = useState(() => buildFormEditar(t));
+    const [guardando, setGuardando] = useState(false);
+    const [mensaje, setMensaje] = useState(null);
+
+    const cambiar = (e) => {
+        setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+        setMensaje(null);
+    };
+
+    const guardar = async (e) => {
+        e.preventDefault();
+        if (!form.primer_nombre.trim() || !form.primer_apellido.trim() || !form.correo.trim()) {
+            setMensaje({ tipo: "error", texto: "Primer nombre, primer apellido y correo son obligatorios." });
+            return;
+        }
+        const telefonoDigitos = form.telefono.replace(/\D/g, "");
+        if (telefonoDigitos && !/^[0-9]{10}$/.test(telefonoDigitos)) {
+            setMensaje({ tipo: "error", texto: "El teléfono debe tener exactamente 10 dígitos numéricos (o déjalo vacío para conservar el actual)." });
+            return;
+        }
+
+        setGuardando(true);
+        setMensaje(null);
+        try {
+            const rolOption = ROLES_CATALOGO.find((r) => r.valor.toLowerCase() === form.rolClave);
+            const rolMatch = rolesCatalogo[form.rolClave] ?? t.idrolusuario ?? ROL_IDS[form.rolClave] ?? ROL_IDS.mesero;
+            const cargoMatch = cargosCatalogo[form.rolClave] ?? t.idcargotrab ?? CARGO_IDS[form.rolClave] ?? CARGO_IDS.mesero;
+            const estadoMatch = estadoLaboralId(form.estado, estadosCatalogo);
+
+            await actualizarUsuario(t.idusuario, {
+                idcargotrab: cargoMatch,
+                correo: form.correo.trim(),
+                idestadotrab: estadoMatch,
+                primer_nombre: form.primer_nombre.trim(),
+                segundo_nombre: form.segundo_nombre.trim(),
+                primer_apellido: form.primer_apellido.trim(),
+                segundo_apellido: form.segundo_apellido.trim(),
+                telefono: telefonoDigitos,
+                nombre_usuario: form.nombre_usuario.trim(),
+                idrolusuario: rolMatch,
+                rol_nombre: rolOption?.opcion || form.rolClave,
+                cargo_nombre: rolOption?.opcion || form.rolClave,
+                estado_nombre: form.estado,
+            });
+
+            await onRecargar();
+            if (onGuardadoExitoso) {
+                onGuardadoExitoso(`Información de ${form.primer_nombre.trim()} ${form.primer_apellido.trim()} actualizada correctamente.`);
+            } else {
+                setMensaje({ tipo: "ok", texto: "Información del trabajador actualizada correctamente." });
+            }
+        } catch (err) {
+            setMensaje({ tipo: "error", texto: err.message || "No se pudo actualizar la información." });
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    return (
+        <form className="tra-form" onSubmit={guardar}>
+            {mensaje && (
+                <div
+                    className="tra-aviso"
+                    role={mensaje.tipo === "error" ? "alert" : "status"}
+                    style={
+                        mensaje.tipo === "ok"
+                            ? { background: "rgba(196, 235, 168, 0.55)", color: "#2d4c1e" }
+                            : undefined
+                    }
+                >
+                    <Icono nombre={mensaje.tipo === "ok" ? "check_circle" : "error"} />
+                    <span>{mensaje.texto}</span>
+                </div>
+            )}
+
+            <div className="tra-form__rejilla">
+                <label className="tra-campo">
+                    <span>Cédula de ciudadanía</span>
+                    <input type="text" value={t.cedula} disabled />
+                </label>
+                <label className="tra-campo">
+                    <span>Rol / Cargo *</span>
+                    <select name="rolClave" value={form.rolClave} onChange={cambiar} className="tra-input">
+                        <option value="mesero">Mesero</option>
+                        <option value="cajero">Cajero</option>
+                        <option value="cocinero">Cocinero</option>
+                        <option value="administrador">Administrador</option>
+                    </select>
+                </label>
+                <label className="tra-campo">
+                    <span>Primer nombre *</span>
+                    <input name="primer_nombre" type="text" value={form.primer_nombre} onChange={cambiar} required />
+                </label>
+                <label className="tra-campo">
+                    <span>Segundo nombre</span>
+                    <input name="segundo_nombre" type="text" value={form.segundo_nombre} onChange={cambiar} />
+                </label>
+                <label className="tra-campo">
+                    <span>Primer apellido *</span>
+                    <input name="primer_apellido" type="text" value={form.primer_apellido} onChange={cambiar} required />
+                </label>
+                <label className="tra-campo">
+                    <span>Segundo apellido</span>
+                    <input name="segundo_apellido" type="text" value={form.segundo_apellido} onChange={cambiar} />
+                </label>
+                <label className="tra-campo">
+                    <span>Correo electrónico *</span>
+                    <input name="correo" type="email" value={form.correo} onChange={cambiar} required />
+                </label>
+                <label className="tra-campo">
+                    <span>Teléfono</span>
+                    <input name="telefono" type="tel" value={form.telefono} onChange={cambiar} placeholder="3101234567" />
+                </label>
+                <label className="tra-campo">
+                    <span>Nombre de usuario *</span>
+                    <input name="nombre_usuario" type="text" value={form.nombre_usuario} onChange={cambiar} required />
+                </label>
+            </div>
+
+            <div className="tra-bloque tra-pila">
+                <span className="tra-campo__rotulo">Estado laboral del trabajador</span>
+                <div className="tra-estados">
+                    {ESTADOS_LABORALES.map((est) => {
+                        const marcado = form.estado === est;
+                        const clave = claveEstado(est);
+                        return (
+                            <label
+                                key={est}
+                                className={`tra-radio ${marcado ? `tra-radio--marcado tra-radio--${clave}` : ""}`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="estado"
+                                    value={est}
+                                    checked={marcado}
+                                    onChange={cambiar}
+                                />
+                                <div>
+                                    <strong>{est}</strong>
+                                    <span>{est === "Activo" ? "Laborando" : "Novedad"}</span>
+                                </div>
+                            </label>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="tra-modal__acciones">
+                <button type="submit" className="tra-btn tra-btn--primario tra-btn--grande" disabled={guardando}>
+                    <Icono nombre="save" />
+                    {guardando ? "Guardando..." : "Guardar cambios"}
+                </button>
+            </div>
+        </form>
+    );
+};
+
 const PESTANAS = [
     { id: "sedes", icono: "store", etiqueta: "1. Asignación de sedes & fechas" },
-    { id: "seguridad", icono: "lock_person", etiqueta: "2. Acceso & estado de cuenta" },
+    { id: "editar", icono: "edit", etiqueta: "2. Actualizar información" },
+    { id: "seguridad", icono: "lock_person", etiqueta: "3. Acceso & estado de cuenta" },
 ];
 
-const ModalGestionar = ({ t, sedesDisponibles, onCerrar, onRecargar }) => {
-    const [pestana, setPestana] = useState("sedes");
+const ModalGestionar = ({
+    t,
+    sedesDisponibles,
+    rolesCatalogo,
+    cargosCatalogo,
+    estadosCatalogo,
+    tabInicial = "sedes",
+    onCerrar,
+    onRecargar,
+    onGuardadoExitoso,
+}) => {
+    const [pestana, setPestana] = useState(tabInicial);
 
     return (
         <Modal onCerrar={onCerrar} ancho="lg">
@@ -686,6 +918,17 @@ const ModalGestionar = ({ t, sedesDisponibles, onCerrar, onRecargar }) => {
 
             <div className="tra-modal__cuerpo">
                 {pestana === "sedes" && <PanelSedes t={t} sedesDisponibles={sedesDisponibles} onRecargar={onRecargar} />}
+                {pestana === "editar" && (
+                    <PanelEditarTrabajador
+                        key={`${t.idusuario}-${t.nombreCompleto}-${t.username}-${t.email}-${t.telefono}-${t.estado}-${t.rol}`}
+                        t={t}
+                        rolesCatalogo={rolesCatalogo}
+                        cargosCatalogo={cargosCatalogo}
+                        estadosCatalogo={estadosCatalogo}
+                        onRecargar={onRecargar}
+                        onGuardadoExitoso={onGuardadoExitoso}
+                    />
+                )}
                 {pestana === "seguridad" && <PanelSeguridad t={t} onRecargar={onRecargar} />}
             </div>
 
@@ -702,39 +945,60 @@ const Trabajadores = () => {
     const [sedesDisponibles, setSedesDisponibles] = useState([]);
     const [rolesCatalogo, setRolesCatalogo] = useState({});
     const [cargosCatalogo, setCargosCatalogo] = useState({});
+    const [estadosCatalogo, setEstadosCatalogo] = useState({});
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
+    const [avisoExito, setAvisoExito] = useState("");
     const [busqueda, setBusqueda] = useState("");
     const [sede, setSede] = useState("ALL");
     const [rol, setRol] = useState("ALL");
     const [estado, setEstado] = useState("ALL");
     const [consultando, setConsultando] = useState(null);
-    const [gestionandoId, setGestionandoId] = useState(null);
+    const [gestionandoState, setGestionandoState] = useState(null);
     const [creando, setCreando] = useState(false);
 
     const cargarDatos = useCallback(async () => {
         setCargando(true);
         setError("");
         try {
-            const [usuariosRes, asignacionesRes] = await Promise.all([
+            const [usuariosRes, asignacionesRes, sedesRes, catalogosRes] = await Promise.all([
                 obtenerUsuarios(),
                 obtenerAsignacionesSede(),
+                obtenerSedes().catch(() => []),
+                obtenerCatalogosAdmin().catch(() => null),
             ]);
 
             const asignaciones = Array.isArray(asignacionesRes) ? asignacionesRes : [];
             const usuarios = Array.isArray(usuariosRes) ? usuariosRes : [];
+            const sedesCatalogo = Array.isArray(sedesRes) ? sedesRes : [];
 
             const mapaSedes = new Map();
+            sedesCatalogo.forEach((s) => {
+                const idNum = Number(s.idsede);
+                if (Number.isFinite(idNum) && idNum > 0 && !mapaSedes.has(idNum)) {
+                    mapaSedes.set(idNum, {
+                        idsede: idNum,
+                        nombre_sede: s.nombre_sede,
+                        estado_sede: s.estado_sede || "Activo",
+                    });
+                }
+            });
+
             const historialPorCedula = new Map();
 
             asignaciones.forEach((a) => {
-                if (a.idsede && !mapaSedes.has(a.idsede)) {
-                    mapaSedes.set(a.idsede, { idsede: a.idsede, nombre_sede: a.nombre_sede });
+                const idNum = Number(a.idsede);
+                if (Number.isFinite(idNum) && idNum > 0 && !mapaSedes.has(idNum)) {
+                    mapaSedes.set(idNum, {
+                        idsede: idNum,
+                        nombre_sede: a.nombre_sede,
+                        estado_sede: a.estado_sede || "Activo",
+                    });
                 }
                 const lista = historialPorCedula.get(a.idcedula) || [];
                 lista.push({
                     idsedetrab: a.idsedetrab,
-                    idsede: a.idsede,
+                    idsede: idNum,
                     sede: a.nombre_sede,
                     inicio: a.fechainicio_sedetrab,
                     fin: a.fechafin_sedetrab,
@@ -745,27 +1009,69 @@ const Trabajadores = () => {
 
             const mapaRoles = {};
             const mapaCargos = {};
+            const mapaEstados = {};
+
+            if (catalogosRes) {
+                (catalogosRes.roles || []).forEach((item) => {
+                    const clave = normalizarRolUI(item.nombre).toLowerCase();
+                    if (item.id) mapaRoles[clave] = item.id;
+                });
+                (catalogosRes.cargos || []).forEach((item) => {
+                    const clave = normalizarRolUI(item.nombre).toLowerCase();
+                    if (item.id) mapaCargos[clave] = item.id;
+                });
+                (catalogosRes.estadosTrabajador || []).forEach((item) => {
+                    const clave = claveEstado(item.nombre);
+                    if (item.id) mapaEstados[clave] = item.id;
+                });
+            }
+
             const normalizados = usuarios.map((u) => {
                 const rolLimpio = normalizarRolUI(u.rol_usuario);
                 const rolKey = rolLimpio.toLowerCase();
-                if (u.idrolusuario) mapaRoles[rolKey] = u.idrolusuario;
-                if (u.idcargotrab) mapaCargos[rolKey] = u.idcargotrab;
+                if (u.idrolusuario && !mapaRoles[rolKey]) mapaRoles[rolKey] = u.idrolusuario;
+                if (u.idcargotrab && !mapaCargos[rolKey]) mapaCargos[rolKey] = u.idcargotrab;
+                if (u.idestadotrab && u.estado_trabajador) {
+                    const estKey = claveEstado(u.estado_trabajador);
+                    if (!mapaEstados[estKey]) mapaEstados[estKey] = u.idestadotrab;
+                }
+
+                const partesNombre = dividirNombreCompleto(u.nombre_completo_trab);
+                const primerNombre = u.primer_nombre_trab || partesNombre.pNombre;
+                const segundoNombre = u.segundo_nombre_trab ?? partesNombre.sNombre;
+                const primerApellido = u.primer_apellido_trab || partesNombre.pApellido;
+                const segundoApellido = u.segundo_apellido_trab ?? partesNombre.sApellido;
+
+                const estadoUsuarioStr = String(u.estado_usuario ?? "Activo").trim().toLowerCase();
+                const cuentaActiva =
+                    u.estado_usuario === true ||
+                    estadoUsuarioStr === "activo" ||
+                    estadoUsuarioStr === "habilitado" ||
+                    estadoUsuarioStr === "habilitada";
 
                 return {
                     id: u.idusuario,
                     idusuario: u.idusuario,
                     cedula: u.idcedula,
                     username: u.nombre_usuario,
+                    primerNombre,
+                    segundoNombre,
+                    primerApellido,
+                    segundoApellido,
+                    telefono: u.telefono_trabajador || u.telefono || "",
+                    idrolusuario: u.idrolusuario,
+                    idcargotrab: u.idcargotrab,
+                    idestadotrab: u.idestadotrab,
                     nombreCompleto:
                         u.nombre_completo_trab ||
-                        [u.primer_nombre_trab, u.segundo_nombre_trab, u.primer_apellido_trab, u.segundo_apellido_trab]
+                        [primerNombre, segundoNombre, primerApellido, segundoApellido]
                             .filter(Boolean)
                             .join(" "),
                     rol: rolLimpio,
                     rolDetalle: u.cargo_trabajador || rolLimpio,
                     email: u.correo_trabajador,
-                    estado: u.estado_trabajador || "Activo",
-                    cuenta: u.estado_usuario === "Activo",
+                    estado: estadoLaboralTexto(u.estado_trabajador || "Activo"),
+                    cuenta: cuentaActiva,
                     historial: historialPorCedula.get(u.idcedula) || [],
                 };
             });
@@ -773,6 +1079,7 @@ const Trabajadores = () => {
             setSedesDisponibles(Array.from(mapaSedes.values()));
             setRolesCatalogo(mapaRoles);
             setCargosCatalogo(mapaCargos);
+            setEstadosCatalogo(mapaEstados);
             setTrabajadores(normalizados);
         } catch (err) {
             setError(err.message || "No se pudo cargar la lista de trabajadores.");
@@ -788,7 +1095,9 @@ const Trabajadores = () => {
         return () => clearTimeout(timer);
     }, [cargarDatos]);
 
-    const gestionando = trabajadores.find((t) => t.idusuario === gestionandoId) || null;
+    const gestionando = gestionandoState
+        ? trabajadores.find((t) => t.idusuario === gestionandoState.idusuario) || null
+        : null;
 
     const q = busqueda.trim().toLowerCase();
     const visibles = trabajadores.filter((t) => {
@@ -809,9 +1118,9 @@ const Trabajadores = () => {
     const operativos = trabajadores.filter((t) => t.estado === "Activo").length;
     const novedades = trabajadores.length - operativos;
 
-    const abrirGestion = (e, t) => {
+    const abrirGestion = (e, t, tab = "sedes") => {
         e.stopPropagation();
-        setGestionandoId(t.idusuario);
+        setGestionandoState({ idusuario: t.idusuario, tab });
     };
 
     return (
@@ -852,6 +1161,17 @@ const Trabajadores = () => {
                 <div className="tra-aviso" role="alert" style={{ marginBottom: "1rem" }}>
                     <Icono nombre="error" />
                     <span>{error}</span>
+                </div>
+            )}
+
+            {avisoExito && (
+                <div
+                    className="tra-aviso"
+                    role="status"
+                    style={{ marginBottom: "1rem", background: "rgba(196, 235, 168, 0.55)", color: "#2d4c1e" }}
+                >
+                    <Icono nombre="check_circle" />
+                    <span>{avisoExito}</span>
                 </div>
             )}
 
@@ -993,10 +1313,24 @@ const Trabajadores = () => {
                                                     </span>
                                                 </td>
                                                 <td className="tra-derecha">
-                                                    <button type="button" className="tra-btn-gestionar" onClick={(e) => abrirGestion(e, t)}>
-                                                        <Icono nombre="tune" />
-                                                        Gestionar
-                                                    </button>
+                                                    <div className="tra-fila" style={{ justifyContent: "flex-end", gap: "0.5rem" }}>
+                                                        <button
+                                                            type="button"
+                                                            className="tra-btn tra-btn--suave"
+                                                            onClick={(e) => abrirGestion(e, t, "editar")}
+                                                        >
+                                                            <Icono nombre="edit" />
+                                                            Editar
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="tra-btn-gestionar"
+                                                            onClick={(e) => abrirGestion(e, t, "sedes")}
+                                                        >
+                                                            <Icono nombre="tune" />
+                                                            Gestionar
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -1036,8 +1370,19 @@ const Trabajadores = () => {
                                                 {t.cuenta ? "Cuenta habilitada" : "Cuenta inhabilitada"}
                                             </span>
                                             <div className="tra-fila tra-fila--gap">
-                                                <span className="tra-ver-ficha tra-ver-ficha--texto"><Icono nombre="visibility" />Ver ficha</span>
-                                                <button type="button" className="tra-btn-gestionar" onClick={(e) => abrirGestion(e, t)}>
+                                                <button
+                                                    type="button"
+                                                    className="tra-btn tra-btn--suave"
+                                                    onClick={(e) => abrirGestion(e, t, "editar")}
+                                                >
+                                                    <Icono nombre="edit" />
+                                                    Editar
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="tra-btn-gestionar"
+                                                    onClick={(e) => abrirGestion(e, t, "sedes")}
+                                                >
                                                     <Icono nombre="tune" />
                                                     Gestionar
                                                 </button>
@@ -1056,18 +1401,26 @@ const Trabajadores = () => {
                     t={consultando}
                     onCerrar={() => setConsultando(null)}
                     onGestionar={() => {
-                        setGestionandoId(consultando.idusuario);
+                        setGestionandoState({ idusuario: consultando.idusuario, tab: "sedes" });
                         setConsultando(null);
                     }}
                 />
             )}
             {gestionando && (
                 <ModalGestionar
-                    key={gestionando.idusuario}
+                    key={`${gestionando.idusuario}-${gestionandoState.tab}`}
                     t={gestionando}
                     sedesDisponibles={sedesDisponibles}
-                    onCerrar={() => setGestionandoId(null)}
+                    rolesCatalogo={rolesCatalogo}
+                    cargosCatalogo={cargosCatalogo}
+                    estadosCatalogo={estadosCatalogo}
+                    tabInicial={gestionandoState.tab}
+                    onCerrar={() => setGestionandoState(null)}
                     onRecargar={cargarDatos}
+                    onGuardadoExitoso={(msg) => {
+                        setGestionandoState(null);
+                        setAvisoExito(msg);
+                    }}
                 />
             )}
             {creando && (

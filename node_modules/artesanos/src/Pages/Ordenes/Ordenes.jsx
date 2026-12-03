@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "material-symbols/outlined.css";
 import {
+    obtenerCatalogosMesero,
     obtenerClientes,
     obtenerMiSedeMesero,
     obtenerOrdenesMesero,
+    registrarCliente,
     registrarOrden,
 } from "../../services/meseroService";
 import { obtenerPlatos } from "../../services/menuService";
@@ -43,12 +45,21 @@ const Icono = ({ nombre, className = "" }) => (
     </span>
 );
 
+const esOrdenMia = (orden, usuario, miSede) => {
+    const cedulaOrden = String(orden.cedula_mesero || orden.idcedula || "").trim();
+    const cedulaUsuario = String(usuario?.idcedula || "").trim();
+    if (cedulaOrden && cedulaUsuario && cedulaOrden === cedulaUsuario) return true;
+    if (miSede?.idsedetrab && orden.idsedetrab && Number(orden.idsedetrab) === Number(miSede.idsedetrab)) return true;
+    const nombreOrden = String(orden.nombre_mesero || "").trim().toLowerCase();
+    const nombreUsuario = String(usuario?.nombre || usuario?.nombre_completo || "").trim().toLowerCase();
+    return Boolean(nombreOrden && nombreUsuario && nombreOrden === nombreUsuario);
+};
+
 /* ---------- Tarjeta de orden ---------- */
-const TarjetaOrden = ({ orden, usuario }) => {
+const TarjetaOrden = ({ orden, usuario, miSede, mapaPlatos }) => {
     const estado = mapEstadoOrden(orden.estado_orden);
-    const esMia =
-        usuario?.idcedula &&
-        String(orden.cedula_mesero || "").trim() === String(usuario.idcedula).trim();
+    const esMia = esOrdenMia(orden, usuario, miSede);
+    const platosOrden = Array.isArray(orden.platos) ? orden.platos : [];
 
     return (
         <article className="ord-orden">
@@ -76,16 +87,38 @@ const TarjetaOrden = ({ orden, usuario }) => {
                     </div>
                     <div>
                         <dt>Platos:</dt>
-                        <dd>{Number(orden.items_orden || 0)} ítem(s)</dd>
+                        <dd>{Number(orden.items_orden || platosOrden.length || 0)} ítem(s)</dd>
                     </div>
                     <div className="ord-datos__mesero">
                         <dt>Mesero a cargo:</dt>
                         <dd className={esMia ? "ord-texto-secundario" : ""}>
-                            {orden.nombre_mesero}
-                            {esMia && " (Tú)"}
+                            {orden.nombre_mesero || "Mesero"}
+                            {esMia ? " (Tú)" : " (Compañero)"}
                         </dd>
                     </div>
                 </dl>
+
+                {platosOrden.length > 0 && (
+                    <div className="ord-pila ord-pila--corta">
+                        <span className="ord-rotulo">Detalle de platos</span>
+                        <div className="ord-detalle">
+                            {platosOrden.slice(0, 4).map((p, idx) => {
+                                const info = mapaPlatos.get(String(p.idmenuplato));
+                                return (
+                                    <div key={`${orden.idorden}-${p.idmenuplato}-${idx}`} className="ord-detalle__fila">
+                                        <div>
+                                            <strong>
+                                                {p.cantidad}x {info?.nombre || `Plato #${p.idmenuplato}`}
+                                            </strong>
+                                            {p.descripcion && <em>{p.descripcion}</em>}
+                                        </div>
+                                        <span>{p.estado_plato || "Pendiente"}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 <div className="ord-pila ord-pila--corta">
                     <span className="ord-rotulo">Resumen económico</span>
@@ -100,10 +133,10 @@ const TarjetaOrden = ({ orden, usuario }) => {
 
             <footer className="ord-orden__pie">
                 <div className="ord-bloqueo">
-                    <Icono nombre={esMia ? "receipt_long" : "lock"} />
+                    <Icono nombre={esMia ? "receipt_long" : "groups"} />
                     {esMia
-                        ? `Registrada en ${orden.nombre_sede || "tu sede"}`
-                        : "Solo lectura - registrada por otro mesero"}
+                        ? `Tomada por ti en ${orden.nombre_sede || "tu sede"}`
+                        : `Compañero en ${orden.nombre_sede || "tu sede"} • Solo lectura`}
                 </div>
             </footer>
         </article>
@@ -111,12 +144,15 @@ const TarjetaOrden = ({ orden, usuario }) => {
 };
 
 /* ---------- Vista: tomar y registrar orden ---------- */
-const VistaCrear = ({ clientes, platosMenu, miSede, onOrdenCreada }) => {
+const VistaCrear = ({ clientes, platosMenu, miSede, estadoOrdenId, estadoPlatoId, onOrdenCreada, onClienteCreado }) => {
     const [categoria, setCategoria] = useState("all");
     const [clienteId, setClienteId] = useState("");
     const [borrador, setBorrador] = useState([]);
     const [enviando, setEnviando] = useState(false);
     const [error, setError] = useState("");
+    const [nuevoCliAbierto, setNuevoCliAbierto] = useState(false);
+    const [cliForm, setCliForm] = useState({ primer_nombre: "", primer_apellido: "", telefono: "" });
+    const [guardandoCli, setGuardandoCli] = useState(false);
 
     const clientesActivos = useMemo(
         () => clientes.filter((c) => String(c.estado_cliente || "Activo").toLowerCase() === "activo"),
@@ -211,13 +247,16 @@ const VistaCrear = ({ clientes, platosMenu, miSede, onOrdenCreada }) => {
             const res = await registrarOrden({
                 idcliente: Number(clienteSeleccionadoId),
                 idsedetrab: Number(miSede.idsedetrab),
-                idestadoorden: ESTADO_ORDEN_IDS.pendiente,
+                idestadoorden: estadoOrdenId || ESTADO_ORDEN_IDS.pendiente,
+                estado_orden_nombre: "Pendiente",
+                estado_plato_nombre: "Pendiente",
                 platos: borrador.map((item) => ({
                     idmenuplato: item.idmenuplato,
                     cantidad: item.cantidad,
                     preciounitario: item.precio,
                     descripcion: item.nota.trim(),
-                    idestadoordenplato: ESTADO_PLATO_IDS.pendiente,
+                    idestadoordenplato: estadoPlatoId || ESTADO_PLATO_IDS.pendiente,
+                    estado_nombre: "Pendiente",
                 })),
             });
             setBorrador([]);
@@ -256,7 +295,75 @@ const VistaCrear = ({ clientes, platosMenu, miSede, onOrdenCreada }) => {
                                 <Icono nombre="person" />
                                 Cliente *
                             </label>
+                            <button
+                                type="button"
+                                className="ord-enlace"
+                                onClick={() => setNuevoCliAbierto((v) => !v)}
+                            >
+                                <Icono nombre={nuevoCliAbierto ? "close" : "person_add"} />
+                                {nuevoCliAbierto ? "Cancelar" : "Nuevo cliente rápido"}
+                            </button>
                         </div>
+
+                        {nuevoCliAbierto && (
+                            <div className="ord-caja" style={{ marginBottom: "0.5rem" }}>
+                                <span className="ord-caja__titulo">Registrar cliente rápido</span>
+                                <div className="ord-fila ord-fila--gap ord-fila--envolver">
+                                    <input
+                                        type="text"
+                                        placeholder="Primer nombre *"
+                                        value={cliForm.primer_nombre}
+                                        onChange={(e) => setCliForm((p) => ({ ...p, primer_nombre: e.target.value }))}
+                                        style={{ flex: "1 1 130px" }}
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="Primer apellido *"
+                                        value={cliForm.primer_apellido}
+                                        onChange={(e) => setCliForm((p) => ({ ...p, primer_apellido: e.target.value }))}
+                                        style={{ flex: "1 1 130px" }}
+                                    />
+                                    <input
+                                        type="tel"
+                                        placeholder="Teléfono (10 dígitos) *"
+                                        value={cliForm.telefono}
+                                        onChange={(e) => setCliForm((p) => ({ ...p, telefono: e.target.value }))}
+                                        style={{ flex: "1 1 140px" }}
+                                    />
+                                    <button
+                                        type="button"
+                                        className="ord-btn ord-btn--secundario"
+                                        disabled={guardandoCli}
+                                        onClick={async () => {
+                                            setError("");
+                                            if (!cliForm.primer_nombre.trim() || !cliForm.primer_apellido.trim() || !cliForm.telefono.trim()) {
+                                                setError("Completa nombre, apellido y teléfono del cliente.");
+                                                return;
+                                            }
+                                            setGuardandoCli(true);
+                                            try {
+                                                const nuevo = await registrarCliente({
+                                                    primer_nombre: cliForm.primer_nombre.trim(),
+                                                    primer_apellido: cliForm.primer_apellido.trim(),
+                                                    telefono: cliForm.telefono.replace(/\D/g, ""),
+                                                });
+                                                await onClienteCreado();
+                                                if (nuevo?.idcliente) setClienteId(String(nuevo.idcliente));
+                                                setCliForm({ primer_nombre: "", primer_apellido: "", telefono: "" });
+                                                setNuevoCliAbierto(false);
+                                            } catch (errCli) {
+                                                setError(errCli.message || "No se pudo registrar el cliente.");
+                                            } finally {
+                                                setGuardandoCli(false);
+                                            }
+                                        }}
+                                    >
+                                        {guardandoCli ? "Guardando..." : "Guardar cliente"}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
                         <select
                             id="ord-cliente"
                             className="ord-select"
@@ -275,6 +382,16 @@ const VistaCrear = ({ clientes, platosMenu, miSede, onOrdenCreada }) => {
                             )}
                         </select>
                     </div>
+                    {!miSede?.idsedetrab && (
+                        <div className="ord-alerta" style={{ borderRadius: "0.75rem" }} role="alert">
+                            <Icono nombre="warning" className="ord-alerta__icono" />
+                            <div>
+                                <p style={{ margin: 0, fontWeight: 600 }}>
+                                    No tienes una asignación de sede vigente. Solicita al administrador asignarte una sede en Trabajadores para poder registrar órdenes.
+                                </p>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="ord-categorias" role="tablist" aria-label="Categorías del menú">
@@ -419,27 +536,47 @@ const VistaCrear = ({ clientes, platosMenu, miSede, onOrdenCreada }) => {
 };
 
 /* ---------- Vista: listado de órdenes ---------- */
-const VistaLista = ({ ordenes, usuario, cargando }) => {
-    const [filtro, setFiltro] = useState("mine");
+const VistaLista = ({ ordenes, usuario, miSede, platosMenu, cargando }) => {
+    const [filtro, setFiltro] = useState("sede");
     const [busqueda, setBusqueda] = useState("");
 
+    const mapaPlatos = useMemo(() => {
+        const map = new Map();
+        platosMenu.forEach((p) => map.set(String(p._id), p));
+        return map;
+    }, [platosMenu]);
+
+    const ordenesMiSede = useMemo(() => {
+        if (!miSede?.idsede && !miSede?.nombre_sede) return ordenes;
+        return ordenes.filter((o) => {
+            if (miSede?.idsede && o.idsede !== null && o.idsede !== undefined) {
+                return Number(o.idsede) === Number(miSede.idsede);
+            }
+            if (miSede?.nombre_sede && o.nombre_sede) {
+                return String(o.nombre_sede).trim().toLowerCase() === String(miSede.nombre_sede).trim().toLowerCase();
+            }
+            return true;
+        });
+    }, [ordenes, miSede]);
+
     const mias = useMemo(
-        () =>
-            ordenes.filter(
-                (o) =>
-                    usuario?.idcedula &&
-                    String(o.cedula_mesero || "").trim() === String(usuario.idcedula).trim()
-            ),
-        [ordenes, usuario]
+        () => ordenesMiSede.filter((o) => esOrdenMia(o, usuario, miSede)),
+        [ordenesMiSede, usuario, miSede]
     );
 
-    const base = filtro === "mine" ? mias : ordenes;
+    const companeros = useMemo(
+        () => ordenesMiSede.filter((o) => !esOrdenMia(o, usuario, miSede)),
+        [ordenesMiSede, usuario, miSede]
+    );
+
+    const base = filtro === "mine" ? mias : filtro === "companeros" ? companeros : ordenesMiSede;
     const q = busqueda.trim().toLowerCase();
     const visibles = base.filter(
         (o) =>
             String(o.idorden).includes(q) ||
             (o.nombre_cliente || "").toLowerCase().includes(q) ||
-            (o.nombre_mesero || "").toLowerCase().includes(q)
+            (o.nombre_mesero || "").toLowerCase().includes(q) ||
+            (o.nombre_sede || "").toLowerCase().includes(q)
     );
 
     const primerNombre = usuario?.nombre?.split(" ")[0] || "Mis órdenes";
@@ -450,21 +587,30 @@ const VistaLista = ({ ordenes, usuario, cargando }) => {
                 <div className="ord-fila ord-fila--gap ord-fila--envolver">
                     <button
                         type="button"
+                        className={`ord-filtro ${filtro === "sede" ? "ord-filtro--activo" : ""}`}
+                        onClick={() => setFiltro("sede")}
+                    >
+                        <Icono nombre="storefront" />
+                        {miSede?.nombre_sede ? `Mi sede: ${miSede.nombre_sede}` : "Todas en mi sede"}
+                        <span className="ord-filtro__contador">{ordenesMiSede.length}</span>
+                    </button>
+                    <button
+                        type="button"
                         className={`ord-filtro ${filtro === "mine" ? "ord-filtro--activo" : ""}`}
                         onClick={() => setFiltro("mine")}
                     >
                         <Icono nombre="badge" />
-                        Mis órdenes registradas ({primerNombre})
+                        Mis órdenes ({primerNombre})
                         <span className="ord-filtro__contador">{mias.length}</span>
                     </button>
                     <button
                         type="button"
-                        className={`ord-filtro ${filtro === "all" ? "ord-filtro--activo" : ""}`}
-                        onClick={() => setFiltro("all")}
+                        className={`ord-filtro ${filtro === "companeros" ? "ord-filtro--activo" : ""}`}
+                        onClick={() => setFiltro("companeros")}
                     >
-                        <Icono nombre="domain" />
-                        Todas las órdenes
-                        <span className="ord-filtro__contador">{ordenes.length}</span>
+                        <Icono nombre="groups" />
+                        De compañeros
+                        <span className="ord-filtro__contador">{companeros.length}</span>
                     </button>
                 </div>
 
@@ -474,7 +620,7 @@ const VistaLista = ({ ordenes, usuario, cargando }) => {
                         type="text"
                         value={busqueda}
                         onChange={(e) => setBusqueda(e.target.value)}
-                        placeholder="Buscar cliente o # de orden..."
+                        placeholder="Buscar cliente, mesero o # de orden..."
                         aria-label="Buscar órdenes"
                     />
                 </div>
@@ -493,7 +639,7 @@ const VistaLista = ({ ordenes, usuario, cargando }) => {
             ) : (
                 <div className="ord-rejilla">
                     {visibles.map((o) => (
-                        <TarjetaOrden key={o.idorden} orden={o} usuario={usuario} />
+                        <TarjetaOrden key={o.idorden} orden={o} usuario={usuario} miSede={miSede} mapaPlatos={mapaPlatos} />
                     ))}
                 </div>
             )}
@@ -509,6 +655,7 @@ const Ordenes = () => {
     const [clientes, setClientes] = useState([]);
     const [platosMenu, setPlatosMenu] = useState([]);
     const [miSede, setMiSede] = useState(null);
+    const [catalogos, setCatalogos] = useState({ estadosOrden: [], estadosPlato: [] });
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
     const [mensaje, setMensaje] = useState("");
@@ -517,23 +664,44 @@ const Ordenes = () => {
         setCargando(true);
         setError("");
         try {
-            const [ordRes, cliRes, menuRes, sedeRes] = await Promise.all([
+            const [ordRes, cliRes, menuRes, sedeRes, catRes] = await Promise.all([
                 obtenerOrdenesMesero(),
                 obtenerClientes(),
                 obtenerPlatos(true),
                 obtenerMiSedeMesero().catch(() => []),
+                obtenerCatalogosMesero().catch(() => null),
             ]);
             setOrdenes(Array.isArray(ordRes) ? ordRes : []);
             setClientes(Array.isArray(cliRes) ? cliRes : []);
             setPlatosMenu(Array.isArray(menuRes) ? menuRes : []);
             const asignaciones = Array.isArray(sedeRes) ? sedeRes : [];
             setMiSede(asignaciones[0] || null);
+            if (catRes) {
+                setCatalogos({
+                    estadosOrden: Array.isArray(catRes.estadosOrden) ? catRes.estadosOrden : [],
+                    estadosPlato: Array.isArray(catRes.estadosPlato) ? catRes.estadosPlato : [],
+                });
+            }
         } catch (err) {
             setError(err.message || "No se pudo cargar la terminal de mesero.");
         } finally {
             setCargando(false);
         }
     }, []);
+
+    const estadoOrdenPendienteId = useMemo(() => {
+        const match = catalogos.estadosOrden.find((e) =>
+            String(e.nombre || "").toLowerCase().includes("pend")
+        );
+        return match?.id ?? catalogos.estadosOrden[0]?.id ?? ESTADO_ORDEN_IDS.pendiente;
+    }, [catalogos.estadosOrden]);
+
+    const estadoPlatoPendienteId = useMemo(() => {
+        const match = catalogos.estadosPlato.find((e) =>
+            String(e.nombre || "").toLowerCase().includes("pend")
+        );
+        return match?.id ?? catalogos.estadosPlato[0]?.id ?? ESTADO_PLATO_IDS.pendiente;
+    }, [catalogos.estadosPlato]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -614,10 +782,19 @@ const Ordenes = () => {
                         clientes={clientes}
                         platosMenu={platosMenu}
                         miSede={miSede}
+                        estadoOrdenId={estadoOrdenPendienteId}
+                        estadoPlatoId={estadoPlatoPendienteId}
                         onOrdenCreada={manejarOrdenCreada}
+                        onClienteCreado={cargarTodo}
                     />
                 ) : (
-                    <VistaLista ordenes={ordenes} usuario={usuario} cargando={cargando} />
+                    <VistaLista
+                        ordenes={ordenes}
+                        usuario={usuario}
+                        miSede={miSede}
+                        platosMenu={platosMenu}
+                        cargando={cargando}
+                    />
                 )}
             </div>
         </section>

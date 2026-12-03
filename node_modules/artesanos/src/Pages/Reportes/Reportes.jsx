@@ -5,6 +5,7 @@ import {
     obtenerRankingClientes,
     obtenerRankingPlatos,
     obtenerReporteVentasMes,
+    obtenerSedes,
 } from "../../services/adminService";
 import { obtenerPlatos } from "../../services/menuService";
 import { formatearPesos, formatearTelefono } from "../../Utils/formato";
@@ -105,10 +106,16 @@ const Reportes = () => {
     const [error, setError] = useState("");
 
     useEffect(() => {
-        Promise.all([obtenerAsignacionesSede(), obtenerPlatos()])
-            .then(([asigRes, menuRes]) => {
+        Promise.all([obtenerSedes().catch(() => []), obtenerAsignacionesSede(), obtenerPlatos()])
+            .then(([sedesRes, asigRes, menuRes]) => {
+                const sedesCat = Array.isArray(sedesRes) ? sedesRes : [];
                 const asigs = Array.isArray(asigRes) ? asigRes : [];
                 const mapaSedes = new Map();
+                sedesCat.forEach((s) => {
+                    if (s.idsede && !mapaSedes.has(s.idsede)) {
+                        mapaSedes.set(s.idsede, { idsede: String(s.idsede), nombre: s.nombre_sede });
+                    }
+                });
                 asigs.forEach((a) => {
                     if (a.idsede && !mapaSedes.has(a.idsede)) {
                         mapaSedes.set(a.idsede, { idsede: String(a.idsede), nombre: a.nombre_sede });
@@ -170,7 +177,7 @@ const Reportes = () => {
             const cant = Number(row.cantidad_ventas || 0);
             const est = (row.estado_venta || "").toLowerCase();
 
-            if (est === "cancelada") {
+            if (est.includes("cancel") || est.includes("anul")) {
                 canceladasCantidad += cant;
                 canceladasMonto += monto;
             } else {

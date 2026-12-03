@@ -20,6 +20,7 @@ export const MENU_POR_ROL = {
             icon: "local_pizza",
             items: [
                 { label: "Menú", icon: "restaurant_menu", to: "/menu" },
+                { label: "Comandas", icon: "soup_kitchen", to: "/comandas/admin" },
                 { label: "Órdenes", icon: "receipt_long", to: "/ordenes/admin" },
                 { label: "Ventas", icon: "point_of_sale", to: "/ventas/admin" },
                 { label: "Clientes", icon: "person", to: "/clientes/admin" },

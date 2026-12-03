@@ -4,6 +4,7 @@ import { obtenerUsuario } from "../../Utils/session";
 import { formatearPesos } from "../../Utils/formato";
 import {
     actualizarEstadoVenta,
+    obtenerCatalogosCajero,
     obtenerMiSedeCajero,
     obtenerOrdenesCajero,
     obtenerVentas,
@@ -217,6 +218,7 @@ const Ventas = () => {
     const [ordenesAll, setOrdenesAll] = useState([]);
     const [ventas, setVentas] = useState([]);
     const [miSede, setMiSede] = useState(null);
+    const [catalogosCajero, setCatalogosCajero] = useState({ estadosVenta: [], metodosPago: [] });
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
 
@@ -241,15 +243,22 @@ const Ventas = () => {
         setCargando(true);
         setError("");
         try {
-            const [ordRes, vntRes, sedeRes] = await Promise.all([
+            const [ordRes, vntRes, sedeRes, catRes] = await Promise.all([
                 obtenerOrdenesCajero(),
                 obtenerVentas(),
                 obtenerMiSedeCajero().catch(() => []),
+                obtenerCatalogosCajero().catch(() => null),
             ]);
             setOrdenesAll(Array.isArray(ordRes) ? ordRes : []);
             setVentas(Array.isArray(vntRes) ? vntRes : []);
             const asignaciones = Array.isArray(sedeRes) ? sedeRes : [];
             setMiSede(asignaciones[0] || null);
+            if (catRes) {
+                setCatalogosCajero({
+                    estadosVenta: Array.isArray(catRes.estadosVenta) ? catRes.estadosVenta : [],
+                    metodosPago: Array.isArray(catRes.metodosPago) ? catRes.metodosPago : [],
+                });
+            }
         } catch (err) {
             setError(err.message || "No se pudo cargar la información de caja.");
         } finally {
@@ -275,14 +284,35 @@ const Ventas = () => {
         [ventas]
     );
 
+    const esComandaConfirmada = (o) => {
+        if (o?.comanda_confirmada === true) return true;
+        if (o?.comanda_confirmada === false) return false;
+        const s = String(o?.estado_orden || "").toLowerCase();
+        if (s.includes("proc") || s.includes("horno") || s.includes("barra") || s.includes("en prep") || s.includes("pend")) {
+            return false;
+        }
+        return s.includes("list") || s.includes("entreg") || s.includes("preparad") || s.includes("complet");
+    };
+
     const ordenesPendientes = useMemo(() => {
-        return ordenesAll.filter((o) => {
-            if (ordenesFacturadasSet.has(String(o.idorden))) return false;
-            const estado = String(o.estado_orden || "").toLowerCase();
-            if (estado.includes("cancel")) return false;
-            if (miSede?.idsede && Number(o.idsede) !== Number(miSede.idsede)) return false;
-            return Number(o.total_orden_calculado || 0) > 0;
-        });
+        return ordenesAll
+            .filter((o) => {
+                if (ordenesFacturadasSet.has(String(o.idorden))) return false;
+                const estado = String(o.estado_orden || "").toLowerCase();
+                if (estado.includes("cancel") || estado.includes("anul")) return false;
+                if (!esComandaConfirmada(o)) return false;
+                if (miSede?.idsede && o.idsede && Number(o.idsede) !== Number(miSede.idsede)) return false;
+                if (miSede?.nombre_sede && !o.idsede && o.nombre_sede) {
+                    if (
+                        String(o.nombre_sede).trim().toLowerCase() !==
+                        String(miSede.nombre_sede).trim().toLowerCase()
+                    ) {
+                        return false;
+                    }
+                }
+                return Number(o.total_orden_calculado || 0) > 0 || Number(o.items_orden || 0) > 0;
+            })
+            .sort((a, b) => Number(b.idorden) - Number(a.idorden));
     }, [ordenesAll, ordenesFacturadasSet, miSede]);
 
     const ordenSeleccionadaId = ordenesPendientes.some(
@@ -295,15 +325,25 @@ const Ventas = () => {
 
     const metodoIds = useMemo(() => {
         const ids = { ...METODO_PAGO_IDS };
+        catalogosCajero.metodosPago.forEach((m) => {
+            const k = claveMetodo(m.nombre);
+            if (m.id) ids[k] = Number(m.id);
+        });
         ventas.forEach((v) => {
             const k = claveMetodo(v.metodopago_venta);
             if (v.idmetodopagoventa) ids[k] = Number(v.idmetodopagoventa);
         });
         return ids;
-    }, [ventas]);
+    }, [ventas, catalogosCajero.metodosPago]);
 
     const estadoIds = useMemo(() => {
         const ids = { ...ESTADO_VENTA_IDS };
+        catalogosCajero.estadosVenta.forEach((e) => {
+            const k = claveEstadoVenta(e.nombre);
+            if (e.id && k === "cobrada") ids.pagada = Number(e.id);
+            if (e.id && k === "pendiente") ids.pendiente = Number(e.id);
+            if (e.id && k === "anulada") ids.cancelada = Number(e.id);
+        });
         ventas.forEach((v) => {
             const k = claveEstadoVenta(v.estado_venta);
             if (v.idestadoventa && k === "cobrada") ids.pagada = Number(v.idestadoventa);
@@ -311,7 +351,7 @@ const Ventas = () => {
             if (v.idestadoventa && k === "anulada") ids.cancelada = Number(v.idestadoventa);
         });
         return ids;
-    }, [ventas]);
+    }, [ventas, catalogosCajero.estadosVenta]);
 
     const ordenSeleccionada =
         ordenesPendientes.find((o) => String(o.idorden) === String(ordenSeleccionadaId)) ?? null;
@@ -340,9 +380,10 @@ const Ventas = () => {
             ventasEnriquecidas.filter(
                 (v) =>
                     claveEstadoVenta(v.estado_venta) === "cobrada" &&
-                    (!v.fechaTexto || v.fechaTexto === hoyISO)
+                    (!v.fechaTexto || v.fechaTexto === hoyISO) &&
+                    (!miSede?.idsede || !v.idsede || Number(v.idsede) === Number(miSede.idsede))
             ),
-        [ventasEnriquecidas, hoyISO]
+        [ventasEnriquecidas, hoyISO, miSede]
     );
 
     const totalTurno = ventasPagadasHoy.reduce((s, v) => s + Number(v.total_venta || 0), 0);
@@ -358,7 +399,9 @@ const Ventas = () => {
             const res = await registrarVenta({
                 idorden: Number(ordenSeleccionada.idorden),
                 idestadoventa: estadoIds.pagada,
+                estado: "Pagada",
                 idmetodopagoventa: metodoIds[metodoClave] || METODO_PAGO_IDS.efectivo,
+                metodo: METODOS[metodoClave]?.nombre || "Efectivo",
                 idsedetrab,
             });
             await cargarDatos();
@@ -376,7 +419,10 @@ const Ventas = () => {
     };
 
     const guardarCorreccion = async (idventa, nuevoEstadoId) => {
-        await actualizarEstadoVenta(idventa, nuevoEstadoId);
+        let estadoNombre = "Pagada";
+        if (Number(nuevoEstadoId) === Number(estadoIds.cancelada)) estadoNombre = "Cancelada";
+        else if (Number(nuevoEstadoId) === Number(estadoIds.pendiente)) estadoNombre = "Pendiente";
+        await actualizarEstadoVenta(idventa, nuevoEstadoId, estadoNombre);
         await cargarDatos();
         setAviso({ tipo: "ok", texto: "Estado de venta actualizado correctamente." });
     };
@@ -434,13 +480,14 @@ const Ventas = () => {
                         <div className="vnt-note">
                             <span className="material-symbols-outlined">info</span>
                             <p>
-                                Cada orden genera una sola venta. Solo se listan órdenes sin venta registrada
+                                Cada orden genera una sola venta. Solo pasan a caja las comandas confirmadas
+                                totalmente en cocina sin venta registrada
                                 {miSede?.nombre_sede ? ` en ${miSede.nombre_sede}` : ""}.
                             </p>
                         </div>
 
                         <div className="vnt-field">
-                            <label htmlFor="orden">Seleccionar orden pendiente de cobro</label>
+                            <label htmlFor="orden">Seleccionar comanda confirmada pendiente de cobro</label>
                             <div className="vnt-select">
                                 <select
                                     id="orden"
@@ -450,11 +497,11 @@ const Ventas = () => {
                                     disabled={!ordenesPendientes.length || cargando}
                                 >
                                     {!ordenesPendientes.length && (
-                                        <option value="">Sin órdenes pendientes de facturar</option>
+                                        <option value="">Sin comandas confirmadas pendientes de cobro</option>
                                     )}
                                     {ordenesPendientes.map((o) => (
                                         <option key={o.idorden} value={o.idorden}>
-                                            Orden #{o.idorden} • {o.nombre_cliente} (
+                                            [Lista de cocina] Orden #{o.idorden} • {o.nombre_cliente} (
                                             {formatearPesos(o.total_orden_calculado)})
                                         </option>
                                     ))}
@@ -474,8 +521,8 @@ const Ventas = () => {
                                                 {ordenSeleccionada.nombre_mesero}
                                             </span>
                                         </div>
-                                        <span className="vnt-chip vnt-chip--pendiente">
-                                            {ordenSeleccionada.estado_orden}
+                                        <span className="vnt-chip vnt-chip--cobrada">
+                                            Lista de cocina ({ordenSeleccionada.estado_orden})
                                         </span>
                                     </div>
 
@@ -502,8 +549,8 @@ const Ventas = () => {
                             ) : (
                                 <p className="vnt-vacio">
                                     {cargando
-                                        ? "Cargando órdenes..."
-                                        : "No hay órdenes pendientes de cobro en este momento."}
+                                        ? "Cargando comandas confirmadas..."
+                                        : "No hay comandas confirmadas pendientes de cobro en este momento."}
                                 </p>
                             )}
                         </div>

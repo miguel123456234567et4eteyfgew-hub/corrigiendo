@@ -1,5 +1,7 @@
 import { apiRequest } from "./apiClient";
 
+export const obtenerCatalogosCajero = () => apiRequest("/cajero/catalogos");
+
 export const obtenerMiSedeCajero = () => apiRequest("/cajero/mi-sede");
 
 export const obtenerOrdenesCajero = () => apiRequest("/cajero/ordenes");
@@ -12,8 +14,8 @@ export const registrarVenta = (venta) =>
         body: venta,
     });
 
-export const actualizarEstadoVenta = (idventa, idestadoventa) =>
+export const actualizarEstadoVenta = (idventa, idestadoventa, estado_nombre) =>
     apiRequest(`/cajero/ventas/${encodeURIComponent(idventa)}/estado`, {
         method: "PUT",
-        body: { idestadoventa },
+        body: { idestadoventa, estado_nombre },
     });

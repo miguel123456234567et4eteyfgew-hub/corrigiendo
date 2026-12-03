@@ -2,15 +2,37 @@ import { apiRequest } from "./apiClient";
 
 export const obtenerUsuarios = () => apiRequest("/admin/usuarios");
 
+export const obtenerCatalogosAdmin = () => apiRequest("/admin/catalogos");
+
 export const registrarUsuario = (payload) =>
     apiRequest("/admin/usuarios", {
         method: "POST",
         body: payload,
     });
 
+export const actualizarUsuario = (idusuario, payload) =>
+    apiRequest(`/admin/usuarios/${encodeURIComponent(idusuario)}`, {
+        method: "PUT",
+        body: payload,
+    });
+
 export const inhabilitarUsuario = (idusuario) =>
     apiRequest(`/admin/usuarios/${encodeURIComponent(idusuario)}/inhabilitar`, {
         method: "PUT",
+    });
+
+export const obtenerSedes = () => apiRequest("/admin/sedes");
+
+export const crearSede = (payload) =>
+    apiRequest("/admin/sedes", {
+        method: "POST",
+        body: payload,
+    });
+
+export const actualizarSede = (idsede, payload) =>
+    apiRequest(`/admin/sedes/${encodeURIComponent(idsede)}`, {
+        method: "PUT",
+        body: payload,
     });
 
 export const obtenerAsignacionesSede = () => apiRequest("/admin/sedes/asignaciones");

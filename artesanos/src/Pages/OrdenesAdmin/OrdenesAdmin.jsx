@@ -5,7 +5,7 @@ import { formatearPesos } from "../../Utils/formato";
 import { obtenerOrdenesMesero } from "../../services/meseroService";
 import { obtenerComandas } from "../../services/cocineroService";
 import { obtenerPlatos } from "../../services/menuService";
-import { obtenerAsignacionesSede } from "../../services/adminService";
+import { obtenerAsignacionesSede, obtenerSedes } from "../../services/adminService";
 import "./OrdenesAdmin.css";
 
 const ESTADOS = {
@@ -242,6 +242,7 @@ const OrdenesAdmin = () => {
     const [comandasRaw, setComandasRaw] = useState([]);
     const [platosMenu, setPlatosMenu] = useState([]);
     const [asignaciones, setAsignaciones] = useState([]);
+    const [sedesCatalogo, setSedesCatalogo] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
 
@@ -257,16 +258,18 @@ const OrdenesAdmin = () => {
         setCargando(true);
         setError("");
         try {
-            const [ordRes, cocRes, menuRes, asigRes] = await Promise.all([
+            const [ordRes, cocRes, menuRes, asigRes, sedesRes] = await Promise.all([
                 obtenerOrdenesMesero(),
                 obtenerComandas().catch(() => []),
                 obtenerPlatos().catch(() => []),
                 obtenerAsignacionesSede().catch(() => []),
+                obtenerSedes().catch(() => []),
             ]);
             setOrdenesRaw(Array.isArray(ordRes) ? ordRes : []);
             setComandasRaw(Array.isArray(cocRes) ? cocRes : []);
             setPlatosMenu(Array.isArray(menuRes) ? menuRes : []);
             setAsignaciones(Array.isArray(asigRes) ? asigRes : []);
+            setSedesCatalogo(Array.isArray(sedesRes) ? sedesRes : []);
         } catch (err) {
             setError(err.message || "No se pudo cargar el listado de órdenes.");
         } finally {
@@ -309,28 +312,34 @@ const OrdenesAdmin = () => {
     }, [comandasRaw, mapaPlatos]);
 
     const ordenes = useMemo(() => {
-        return ordenesRaw.map((o) => ({
-            id: o.idorden,
-            fechaISO: o.fecha_orden ? String(o.fecha_orden).slice(0, 10) : "",
-            hora: o.hora_orden ? String(o.hora_orden).slice(0, 5) : "--:--",
-            estadoTexto: o.estado_orden || "Pendiente",
-            estadoClave: mapClaveEstado(o.estado_orden),
-            cliente: o.nombre_cliente || "Cliente",
-            sede: o.nombre_sede || "Sin sede",
-            mesero: o.nombre_mesero || "Sin mesero",
-            total: Number(o.total_orden_calculado || 0),
-            itemsCount: Number(o.items_orden || 0),
-            items: itemsPorOrden.get(String(o.idorden)) || [],
-        }));
+        return ordenesRaw.map((o) => {
+            const items = itemsPorOrden.get(String(o.idorden)) || [];
+            const totalView = Number(o.total_orden_calculado || 0);
+            const totalItems = items.reduce((s, item) => s + Number(item.subtotal || 0), 0);
+            return {
+                id: o.idorden,
+                fechaISO: o.fecha_orden ? String(o.fecha_orden).slice(0, 10) : "",
+                hora: o.hora_orden ? String(o.hora_orden).slice(0, 5) : "--:--",
+                estadoTexto: o.estado_orden || "Pendiente",
+                estadoClave: mapClaveEstado(o.estado_orden),
+                cliente: o.nombre_cliente || "Cliente",
+                sede: o.nombre_sede || "Sin sede",
+                mesero: o.nombre_mesero || "Sin mesero",
+                total: totalView > 0 ? totalView : totalItems,
+                itemsCount: Number(o.items_orden || items.length || 0),
+                items,
+            };
+        });
     }, [ordenesRaw, itemsPorOrden]);
 
     const sedesDisponibles = useMemo(() => {
         const set = new Set([
+            ...sedesCatalogo.map((s) => s.nombre_sede).filter(Boolean),
             ...asignaciones.map((a) => a.nombre_sede).filter(Boolean),
             ...ordenes.map((o) => o.sede).filter(Boolean),
         ]);
         return [...set].sort();
-    }, [asignaciones, ordenes]);
+    }, [sedesCatalogo, asignaciones, ordenes]);
 
     const meserosDisponibles = useMemo(
         () => [...new Set(ordenes.map((o) => o.mesero).filter(Boolean))].sort(),

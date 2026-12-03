@@ -14,3 +14,8 @@ export const actualizarPlato = (id, updates) =>
         method: "PUT",
         body: updates,
     });
+
+export const eliminarPlato = (id) =>
+    apiRequest(`/menu/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });

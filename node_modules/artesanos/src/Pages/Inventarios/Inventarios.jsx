@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "material-symbols/outlined.css";
 import {
     actualizarInventarioProducto,
+    obtenerCatalogosCocinero,
     obtenerMiSedeCocinero,
     obtenerProductos,
     obtenerUltimoInventario,
@@ -49,16 +50,42 @@ const Icono = ({ nombre, className = "" }) => (
     </span>
 );
 
+const OPCIONES_ESTADO_INV_PROD_DEFAULT = [
+    { id: ESTADO_INV_PRODUCTO_IDS.pendienteRevision, nombre: "Pendiente revisión" },
+    { id: ESTADO_INV_PRODUCTO_IDS.revisado, nombre: "Revisado" },
+    { id: ESTADO_INV_PRODUCTO_IDS.observado, nombre: "Observado" },
+    { id: ESTADO_INV_PRODUCTO_IDS.inactivo, nombre: "Inactivo" },
+];
+
+const OPCIONES_TIPO_INV_DEFAULT = [
+    { id: TIPO_INVENTARIO_IDS.general, nombre: "General" },
+    { id: TIPO_INVENTARIO_IDS.carnicus, nombre: "Carnicus" },
+    { id: TIPO_INVENTARIO_IDS.pizzetas, nombre: "Pizzetas" },
+];
+
+const OPCIONES_ESTADO_INV_DEFAULT = [
+    { id: ESTADO_INVENTARIO_IDS.pendiente, nombre: "Pendiente" },
+    { id: ESTADO_INVENTARIO_IDS.enProceso, nombre: "En proceso" },
+    { id: ESTADO_INVENTARIO_IDS.finalizado, nombre: "Finalizado" },
+];
+
 /* ---------- Modal: actualizar producto de inventario ---------- */
-const ModalEditarProductoInv = ({ item, idinventario, onCerrar, onGuardado }) => {
+const ModalEditarProductoInv = ({ item, idinventario, estadosInvProdCat = [], onCerrar, onGuardado }) => {
+    const opcionesEstado = estadosInvProdCat.length > 0 ? estadosInvProdCat : OPCIONES_ESTADO_INV_PROD_DEFAULT;
     const [cantidad, setCantidad] = useState(String(item.cantidad ?? 0));
     const [descripcion, setDescripcion] = useState(item.observacion || "");
     const [idestadoinvpro, setIdestadoinvpro] = useState(() => {
-        const t = String(item.estadoTexto || "").toLowerCase();
-        if (t.includes("revis")) return String(ESTADO_INV_PRODUCTO_IDS.revisado);
-        if (t.includes("observ")) return String(ESTADO_INV_PRODUCTO_IDS.observado);
-        if (t.includes("inact")) return String(ESTADO_INV_PRODUCTO_IDS.inactivo);
-        return String(ESTADO_INV_PRODUCTO_IDS.pendienteRevision);
+        const t = quitarTildes(item.estadoTexto || "");
+        const exact = opcionesEstado.find((o) => quitarTildes(o.nombre) === t);
+        if (exact) return String(exact.id);
+        const partial = opcionesEstado.find(
+            (o) =>
+                (t.includes("revis") && quitarTildes(o.nombre).includes("revis")) ||
+                (t.includes("observ") && quitarTildes(o.nombre).includes("observ")) ||
+                (t.includes("inact") && quitarTildes(o.nombre).includes("inact")) ||
+                (t.includes("pend") && quitarTildes(o.nombre).includes("pend"))
+        );
+        return String((partial || opcionesEstado[0])?.id || ESTADO_INV_PRODUCTO_IDS.pendienteRevision);
     });
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState("");
@@ -74,12 +101,14 @@ const ModalEditarProductoInv = ({ item, idinventario, onCerrar, onGuardado }) =>
         setError("");
         setGuardando(true);
         try {
+            const selected = opcionesEstado.find((o) => String(o.id) === String(idestadoinvpro));
             await actualizarInventarioProducto({
                 idproducto: item.idproducto,
                 idinventario,
                 cantidad: Number(cantidad),
                 descripcion: descripcion.trim() || "Actualizado en conteo",
                 idestadoinvpro: Number(idestadoinvpro),
+                estado_nombre: selected?.nombre || "",
             });
             await onGuardado();
             onCerrar();
@@ -150,10 +179,11 @@ const ModalEditarProductoInv = ({ item, idinventario, onCerrar, onGuardado }) =>
                     <label className="inv-campo">
                         <span className="inv-campo__rotulo">Estado del insumo *</span>
                         <select value={idestadoinvpro} onChange={(e) => setIdestadoinvpro(e.target.value)}>
-                            <option value={ESTADO_INV_PRODUCTO_IDS.pendienteRevision}>Pendiente revisión</option>
-                            <option value={ESTADO_INV_PRODUCTO_IDS.revisado}>Revisado</option>
-                            <option value={ESTADO_INV_PRODUCTO_IDS.observado}>Observado</option>
-                            <option value={ESTADO_INV_PRODUCTO_IDS.inactivo}>Inactivo</option>
+                            {opcionesEstado.map((op) => (
+                                <option key={op.id} value={op.id}>
+                                    {op.nombre}
+                                </option>
+                            ))}
                         </select>
                     </label>
 
@@ -184,10 +214,30 @@ const ModalEditarProductoInv = ({ item, idinventario, onCerrar, onGuardado }) =>
 };
 
 /* ---------- Modal: registrar inventario diario ---------- */
-const ModalRegistrarInventario = ({ productos, miSede, onCerrar, onGuardado }) => {
-    const [idtipoinventario, setIdtipoinventario] = useState(String(TIPO_INVENTARIO_IDS.general));
-    const [idestadoinventario, setIdestadoinventario] = useState(String(ESTADO_INVENTARIO_IDS.enProceso));
+const ModalRegistrarInventario = ({
+    productos,
+    miSede,
+    tiposInvCat = [],
+    estadosInvCat = [],
+    estadosInvProdCat = [],
+    onCerrar,
+    onGuardado,
+}) => {
+    const opcionesTipo = tiposInvCat.length > 0 ? tiposInvCat : OPCIONES_TIPO_INV_DEFAULT;
+    const opcionesEstadoInv = estadosInvCat.length > 0 ? estadosInvCat : OPCIONES_ESTADO_INV_DEFAULT;
+    const opcionesEstadoProd = estadosInvProdCat.length > 0 ? estadosInvProdCat : OPCIONES_ESTADO_INV_PROD_DEFAULT;
+
+    const [idtipoinventario, setIdtipoinventario] = useState(() =>
+        String((opcionesTipo.find((t) => quitarTildes(t.nombre).includes("gener")) || opcionesTipo[0])?.id || TIPO_INVENTARIO_IDS.general)
+    );
+    const [idestadoinventario, setIdestadoinventario] = useState(() =>
+        String((opcionesEstadoInv.find((e) => quitarTildes(e.nombre).includes("proc")) || opcionesEstadoInv[0])?.id || ESTADO_INVENTARIO_IDS.enProceso)
+    );
     const [fechaInventario, setFechaInventario] = useState(hoyISO);
+    const estadoProdDefault = String(
+        (opcionesEstadoProd.find((e) => quitarTildes(e.nombre).includes("revis") && !quitarTildes(e.nombre).includes("pend")) || opcionesEstadoProd[0])?.id ||
+        ESTADO_INV_PRODUCTO_IDS.revisado
+    );
     const [detalles, setDetalles] = useState(() =>
         productos
             .filter((p) => String(p.estado_producto || "").toLowerCase() === "activo")
@@ -197,7 +247,7 @@ const ModalRegistrarInventario = ({ productos, miSede, onCerrar, onGuardado }) =
                 unidad: p.unidadmedida_producto,
                 cantidad: "",
                 descripcion: "",
-                idestadoinvpro: ESTADO_INV_PRODUCTO_IDS.revisado,
+                idestadoinvpro: estadoProdDefault,
             }))
     );
     const [guardando, setGuardando] = useState(false);
@@ -230,17 +280,25 @@ const ModalRegistrarInventario = ({ productos, miSede, onCerrar, onGuardado }) =
 
         setGuardando(true);
         try {
+            const tipoSel = opcionesTipo.find((t) => String(t.id) === String(idtipoinventario));
+            const estInvSel = opcionesEstadoInv.find((x) => String(x.id) === String(idestadoinventario));
             await registrarInventarioDiario({
                 idtipoinventario: Number(idtipoinventario),
+                tipo_nombre: tipoSel?.nombre || "",
                 fecha_inventario: fechaInventario,
                 idestadoinventario: Number(idestadoinventario),
+                estado_nombre: estInvSel?.nombre || "",
                 idsedetrab: Number(miSede.idsedetrab),
-                detalles: validos.map((d) => ({
-                    idproducto: d.idproducto,
-                    cantidad: Number(d.cantidad),
-                    descripcion: d.descripcion.trim() || "Conteo físico",
-                    idestadoinvpro: Number(d.idestadoinvpro),
-                })),
+                detalles: validos.map((d) => {
+                    const estProdSel = opcionesEstadoProd.find((x) => String(x.id) === String(d.idestadoinvpro));
+                    return {
+                        idproducto: d.idproducto,
+                        cantidad: Number(d.cantidad),
+                        descripcion: d.descripcion.trim() || "Conteo físico",
+                        idestadoinvpro: Number(d.idestadoinvpro),
+                        estado_nombre: estProdSel?.nombre || "",
+                    };
+                }),
             });
             await onGuardado();
             onCerrar();
@@ -300,17 +358,21 @@ const ModalRegistrarInventario = ({ productos, miSede, onCerrar, onGuardado }) =
                         <label className="inv-campo">
                             <span className="inv-campo__rotulo">Tipo de inventario</span>
                             <select value={idtipoinventario} onChange={(e) => setIdtipoinventario(e.target.value)}>
-                                <option value={TIPO_INVENTARIO_IDS.general}>General</option>
-                                <option value={TIPO_INVENTARIO_IDS.carnicus}>Carnicus</option>
-                                <option value={TIPO_INVENTARIO_IDS.pizzetas}>Pizzetas</option>
+                                {opcionesTipo.map((op) => (
+                                    <option key={op.id} value={op.id}>
+                                        {op.nombre}
+                                    </option>
+                                ))}
                             </select>
                         </label>
                         <label className="inv-campo">
                             <span className="inv-campo__rotulo">Estado</span>
                             <select value={idestadoinventario} onChange={(e) => setIdestadoinventario(e.target.value)}>
-                                <option value={ESTADO_INVENTARIO_IDS.pendiente}>Pendiente</option>
-                                <option value={ESTADO_INVENTARIO_IDS.enProceso}>En proceso</option>
-                                <option value={ESTADO_INVENTARIO_IDS.finalizado}>Finalizado</option>
+                                {opcionesEstadoInv.map((op) => (
+                                    <option key={op.id} value={op.id}>
+                                        {op.nombre}
+                                    </option>
+                                ))}
                             </select>
                         </label>
                         <label className="inv-campo">
@@ -363,9 +425,11 @@ const ModalRegistrarInventario = ({ productos, miSede, onCerrar, onGuardado }) =
                                                     onChange={(e) => actualizarLinea(d.idproducto, "idestadoinvpro", e.target.value)}
                                                     style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid #d1d5db" }}
                                                 >
-                                                    <option value={ESTADO_INV_PRODUCTO_IDS.revisado}>Revisado</option>
-                                                    <option value={ESTADO_INV_PRODUCTO_IDS.pendienteRevision}>Pendiente revisión</option>
-                                                    <option value={ESTADO_INV_PRODUCTO_IDS.observado}>Observado</option>
+                                                    {opcionesEstadoProd.map((op) => (
+                                                        <option key={op.id} value={op.id}>
+                                                            {op.nombre}
+                                                        </option>
+                                                    ))}
                                                 </select>
                                             </td>
                                             <td>
@@ -525,6 +589,11 @@ const Inventarios = () => {
     const [rows, setRows] = useState([]);
     const [productos, setProductos] = useState([]);
     const [miSede, setMiSede] = useState(null);
+    const [catalogosInv, setCatalogosInv] = useState({
+        tiposInventario: [],
+        estadosInventario: [],
+        estadosInvProducto: [],
+    });
     const [auditoria, setAuditoria] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
@@ -543,17 +612,25 @@ const Inventarios = () => {
         setCargando(true);
         setError("");
         try {
-            const [invRes, prodRes, sedeRes, audRes] = await Promise.all([
+            const [invRes, prodRes, sedeRes, audRes, catRes] = await Promise.all([
                 obtenerUltimoInventario(),
                 obtenerProductos().catch(() => []),
                 obtenerMiSedeCocinero().catch(() => []),
                 esAdmin ? obtenerAuditoriaInventario().catch(() => []) : Promise.resolve([]),
+                obtenerCatalogosCocinero().catch(() => null),
             ]);
             setRows(Array.isArray(invRes) ? invRes : []);
             setProductos(Array.isArray(prodRes) ? prodRes : []);
             const asignaciones = Array.isArray(sedeRes) ? sedeRes : [];
             setMiSede(asignaciones[0] || null);
             setAuditoria(Array.isArray(audRes) ? audRes : []);
+            if (catRes) {
+                setCatalogosInv({
+                    tiposInventario: Array.isArray(catRes.tiposInventario) ? catRes.tiposInventario : [],
+                    estadosInventario: Array.isArray(catRes.estadosInventario) ? catRes.estadosInventario : [],
+                    estadosInvProducto: Array.isArray(catRes.estadosInvProducto) ? catRes.estadosInvProducto : [],
+                });
+            }
         } catch (err) {
             setError(err.message || "No se pudo cargar la información de inventarios.");
         } finally {
@@ -918,6 +995,7 @@ const Inventarios = () => {
                 <ModalEditarProductoInv
                     item={editandoItem.item}
                     idinventario={editandoItem.idinventario}
+                    estadosInvProdCat={catalogosInv.estadosInvProducto}
                     onCerrar={() => setEditandoItem(null)}
                     onGuardado={cargar}
                 />
@@ -927,6 +1005,9 @@ const Inventarios = () => {
                 <ModalRegistrarInventario
                     productos={productos}
                     miSede={miSede}
+                    tiposInvCat={catalogosInv.tiposInventario}
+                    estadosInvCat={catalogosInv.estadosInventario}
+                    estadosInvProdCat={catalogosInv.estadosInvProducto}
                     onCerrar={() => setModalNuevo(false)}
                     onGuardado={cargar}
                 />

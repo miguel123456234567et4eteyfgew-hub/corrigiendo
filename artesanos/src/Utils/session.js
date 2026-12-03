@@ -6,7 +6,7 @@ export const normalizarRol = (rol = "") => {
     if (r === "administrador" || r === "admin") return "admin";
     if (r === "mesero") return "mesero";
     if (r === "cajero") return "cajero";
-    if (r === "cocinero") return "cocinero";
+    if (r === "cocinero" || r === "cocina") return "cocinero";
     return r;
 };
 

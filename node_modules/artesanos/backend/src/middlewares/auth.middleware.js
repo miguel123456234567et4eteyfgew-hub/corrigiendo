@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { getUserPool } = require('../config/postgres');
-const { getPgPassword } = require('../utils/pgCredentials');
+const { getPgUsername, getPgPassword } = require('../utils/pgCredentials');
 
 function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -10,10 +10,10 @@ function authenticate(req, res, next) {
 
   try {
     const token = authHeader.split(' ')[1];
-    getPgUsername(payload.rol_usuario, payload.idcedula)
+    const payload = jwt.verify(token, process.env.JWT_SECRET || 'dev-jwt-secret');
     req.user = payload;
     req.db = getUserPool(
-      payload.pg_user,
+      payload.pg_user || getPgUsername(payload.rol_usuario, payload.idcedula),
       getPgPassword(payload.rol_usuario, payload.idcedula)
     );
     next();
@@ -22,10 +22,17 @@ function authenticate(req, res, next) {
   }
 }
 
+function normalizarRolBackend(rol = '') {
+  const r = String(rol || '').trim().toLowerCase();
+  if (r === 'cocina') return 'cocinero';
+  if (r === 'admin') return 'administrador';
+  return r;
+}
+
 function authorizeRoles(...allowedRoles) {
   return (req, res, next) => {
-    const userRole = req.user?.rol_usuario?.toLowerCase();
-    const allowed = allowedRoles.map((r) => r.toLowerCase());
+    const userRole = normalizarRolBackend(req.user?.rol_usuario);
+    const allowed = allowedRoles.map((r) => normalizarRolBackend(r));
     if (!userRole || !allowed.includes(userRole)) {
       return res.status(403).json({
         error: `Acceso denegado. Se requiere rol: ${allowedRoles.join(', ')}`,

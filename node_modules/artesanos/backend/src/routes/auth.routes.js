@@ -1,8 +1,9 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { authPool } = require('../config/postgres');
+const { authPool, isPostgresMock } = require('../config/postgres');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { getPgUsername, hashAppPassword } = require('../utils/pgCredentials');
+const { queryConRespaldo } = require('../utils/pgCatalogs');
 
 const router = express.Router();
 
@@ -10,26 +11,54 @@ const router = express.Router();
 router.post('/login', async (req, res) => {
   try {
     const { usuario, contrasenia } = req.body;
-    if (!usuario || !contrasenia) {
+    const ident = String(usuario || '').trim();
+    const clave = String(contrasenia || '');
+    if (!ident || !clave) {
       return res.status(400).json({ error: 'Debe enviar usuario y contraseña' });
     }
-    console.log('LOGIN DEBUG:', {
-      usuario,
-      contrasenia,
-      bd: process.env.PG_DATABASE,
-      host: process.env.PG_HOST,
-    });
-    const { rows } = await authPool.query(
-      'SELECT * FROM seguridad.fn_validar_login($1, $2)',
-      [usuario, contrasenia]
-    );
+
+    const claveHash = hashAppPassword(clave);
+    const intentosIdent = ident === ident.toLowerCase() ? [ident] : [ident, ident.toLowerCase()];
+    const intentosClave = clave === claveHash ? [clave] : [clave, claveHash];
+
+    let rows = [];
+    for (const idTry of intentosIdent) {
+      for (const passTry of intentosClave) {
+        const result = await authPool.query(
+          'SELECT * FROM seguridad.fn_validar_login($1, $2)',
+          [idTry, passTry]
+        );
+        if (result.rows && result.rows.length > 0) {
+          rows = result.rows;
+          break;
+        }
+      }
+      if (rows.length > 0) break;
+    }
 
     if (rows.length === 0) {
       return res.status(401).json({ error: 'Credenciales inválidas o usuario inactivo' });
     }
 
     const user = rows[0];
-    const pgUser = getPgUsername(user.rol_usuario, user.idcedula);
+    let pgUser = getPgUsername(user.rol_usuario, user.idcedula);
+    if (!isPostgresMock()) {
+      const cedulaLimpia = String(user.idcedula || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const rolLower = String(user.rol_usuario || '').trim().toLowerCase();
+      if (rolLower === 'cocina' || rolLower === 'cocinero') {
+        try {
+          const candidatos = [`usr_cocina_${cedulaLimpia}`, `usr_cocinero_${cedulaLimpia}`, 'usr_bd_cocinero', 'usr_bd_cocina'];
+          const { rows: roleRows } = await authPool.query(
+            'SELECT rolname FROM pg_roles WHERE rolname = ANY($1::text[])',
+            [candidatos]
+          );
+          const encontrado = candidatos.find((c) => roleRows.some((r) => r.rolname === c));
+          if (encontrado) pgUser = encontrado;
+        } catch {
+          // Usar el nombre derivado por defecto
+        }
+      }
+    }
 
     const tokenPayload = {
       idusuario: user.idusuario,
@@ -61,24 +90,23 @@ router.get('/perfil', authenticate, async (req, res) => {
   let asignaciones = [];
 
   try {
-    const { rows } = await req.db.query(
-      'SELECT * FROM seguridad.vw_usuarios_trabajadores WHERE idusuario = $1',
-      [req.user.idusuario]
-    );
-    if (rows.length > 0) trabajador = rows[0];
+    const [trabRes, asigRes] = await Promise.allSettled([
+      queryConRespaldo(req.db, 'SELECT * FROM seguridad.vw_usuarios_trabajadores WHERE idusuario = $1', [req.user.idusuario]),
+      queryConRespaldo(
+        req.db,
+        `SELECT * FROM operacion.vw_asignaciones_sede
+         WHERE idcedula = $1 AND LOWER(TRIM(situacion_asignacion)) = 'vigente'`,
+        [req.user.idcedula]
+      ),
+    ]);
+    if (trabRes.status === 'fulfilled' && trabRes.value.rows.length > 0) {
+      trabajador = trabRes.value.rows[0];
+    }
+    if (asigRes.status === 'fulfilled') {
+      asignaciones = asigRes.value.rows || [];
+    }
   } catch {
-    // El rol actual puede no tener permiso de lectura sobre la vista general
-  }
-
-  try {
-    const { rows } = await req.db.query(
-      `SELECT * FROM operacion.vw_asignaciones_sede
-       WHERE idcedula = $1 AND situacion_asignacion = 'Vigente'`,
-      [req.user.idcedula]
-    );
-    asignaciones = rows;
-  } catch {
-    // El rol actual puede no tener permiso de lectura sobre la vista de asignaciones
+    // Opcional
   }
 
   res.json({
@@ -105,7 +133,7 @@ router.put('/cambiar-contrasenia', authenticate, async (req, res) => {
     }
 
     const hash = hashAppPassword(nuevaContrasenia);
-    await req.db.query('CALL seguridad.sp_cambiar_contrasenia($1, $2)', [
+    await queryConRespaldo(req.db, 'CALL seguridad.sp_cambiar_contrasenia($1, $2)', [
       req.user.idusuario,
       hash,
     ]);

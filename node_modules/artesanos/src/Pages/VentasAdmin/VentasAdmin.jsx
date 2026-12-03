@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "material-symbols/outlined.css";
 import mascota from "../../assets/mascota.png";
 import { obtenerOrdenesCajero, obtenerVentas } from "../../services/cajeroService";
-import { obtenerAuditoriaVentas } from "../../services/adminService";
+import { obtenerAuditoriaVentas, obtenerSedes } from "../../services/adminService";
 import { formatearPesos } from "../../Utils/formato";
 import "./VentasAdmin.css";
 
@@ -116,6 +116,7 @@ const VentasAdmin = () => {
     const [ventasRaw, setVentasRaw] = useState([]);
     const [ordenesRaw, setOrdenesRaw] = useState([]);
     const [auditoriaRaw, setAuditoriaRaw] = useState([]);
+    const [sedesCatalogo, setSedesCatalogo] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
 
@@ -131,14 +132,16 @@ const VentasAdmin = () => {
         setCargando(true);
         setError("");
         try {
-            const [vntRes, ordRes, audRes] = await Promise.all([
+            const [vntRes, ordRes, audRes, sedesRes] = await Promise.all([
                 obtenerVentas(),
                 obtenerOrdenesCajero().catch(() => []),
                 obtenerAuditoriaVentas().catch(() => []),
+                obtenerSedes().catch(() => []),
             ]);
             setVentasRaw(Array.isArray(vntRes) ? vntRes : []);
             setOrdenesRaw(Array.isArray(ordRes) ? ordRes : []);
             setAuditoriaRaw(Array.isArray(audRes) ? audRes : []);
+            setSedesCatalogo(Array.isArray(sedesRes) ? sedesRes : []);
         } catch (err) {
             setError(err.message || "Error al cargar el registro de ventas.");
         } finally {
@@ -178,9 +181,50 @@ const VentasAdmin = () => {
     }, [ventasRaw, ordenesPorId]);
 
     const sedesDisponibles = useMemo(
-        () => [...new Set(ventas.map((v) => v.nombre_sede).filter(Boolean))].sort(),
-        [ventas]
+        () =>
+            [
+                ...new Set([
+                    ...sedesCatalogo.map((s) => s.nombre_sede).filter(Boolean),
+                    ...ventas.map((v) => v.nombre_sede).filter(Boolean),
+                    ...ordenesRaw.map((o) => o.nombre_sede).filter(Boolean),
+                ]),
+            ].sort(),
+        [sedesCatalogo, ventas, ordenesRaw]
     );
+
+    const ordenesFacturadasSet = useMemo(
+        () => new Set(ventasRaw.map((v) => String(v.idorden))),
+        [ventasRaw]
+    );
+
+    const esComandaConfirmada = (o) => {
+        if (o?.comanda_confirmada === true) return true;
+        if (o?.comanda_confirmada === false) return false;
+        const s = String(o?.estado_orden || "").toLowerCase();
+        if (s.includes("proc") || s.includes("horno") || s.includes("barra") || s.includes("en prep") || s.includes("pend")) {
+            return false;
+        }
+        return s.includes("list") || s.includes("entreg") || s.includes("preparad") || s.includes("complet");
+    };
+
+    const ordenesPendientesFacturar = useMemo(() => {
+        const termino = busqueda.toLowerCase().trim().replace(/^#/, "");
+        return ordenesRaw.filter((o) => {
+            if (ordenesFacturadasSet.has(String(o.idorden))) return false;
+            const est = String(o.estado_orden || "").toLowerCase();
+            if (est.includes("cancel") || est.includes("anul")) return false;
+            if (!esComandaConfirmada(o)) return false;
+            if (sedeActiva !== "all" && o.nombre_sede !== sedeActiva) return false;
+            if (
+                termino &&
+                !String(o.idorden).includes(termino) &&
+                !String(o.nombre_cliente || "").toLowerCase().includes(termino)
+            ) {
+                return false;
+            }
+            return Number(o.total_orden_calculado || 0) > 0 || Number(o.items_orden || 0) > 0;
+        });
+    }, [ordenesRaw, ordenesFacturadasSet, sedeActiva, busqueda]);
 
     const hoyISO = aISO(new Date());
     const ayerISO = aISO(fechaDe(1));
@@ -557,6 +601,78 @@ const VentasAdmin = () => {
                         </div>
                     )}
                 </div>
+
+                {ordenesPendientesFacturar.length > 0 && (
+                    <div className="apv-table-card">
+                        <div className="apv-table-topbar">
+                            <div className="apv-table-title-group">
+                                <span className="apv-table-title">Comandas confirmadas pendientes por facturar en caja</span>
+                                <span className="apv-count-badge">
+                                    {ordenesPendientesFacturar.length} orden{ordenesPendientesFacturar.length === 1 ? "" : "es"} • Total estimado:{" "}
+                                    {formatearPesos(
+                                        ordenesPendientesFacturar.reduce((acc, o) => acc + Number(o.total_orden_calculado || 0), 0)
+                                    )}{" "}
+                                    COP
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="apv-table-responsive">
+                            <table className="apv-table">
+                                <thead>
+                                    <tr>
+                                        <th>Orden</th>
+                                        <th>Sede</th>
+                                        <th>Cliente</th>
+                                        <th>Mesero</th>
+                                        <th>Fecha &amp; Hora</th>
+                                        <th className="text-right">Total Orden</th>
+                                        <th className="text-center">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {ordenesPendientesFacturar.map((ord) => (
+                                        <tr key={`pend-${ord.idorden}`} className="apv-sale-row">
+                                            <td data-label="Orden">
+                                                <span className="apv-order-chip">Orden #{ord.idorden}</span>
+                                            </td>
+                                            <td data-label="Sede">
+                                                <div className="apv-sede-cell">
+                                                    <span className="apv-dot bg-primary" />
+                                                    <span className="apv-sede-name">{ord.nombre_sede}</span>
+                                                </div>
+                                            </td>
+                                            <td data-label="Cliente">
+                                                <span className="apv-client-name">{ord.nombre_cliente}</span>
+                                            </td>
+                                            <td data-label="Mesero">
+                                                <span className="apv-date-text">{ord.nombre_mesero || "—"}</span>
+                                            </td>
+                                            <td data-label="Fecha & Hora">
+                                                <span className="apv-date-text">
+                                                    {[ord.fecha_orden ? String(ord.fecha_orden).slice(0, 10) : "", ord.hora_orden ? String(ord.hora_orden).slice(0, 5) : ""]
+                                                        .filter(Boolean)
+                                                        .join(" • ")}
+                                                </span>
+                                            </td>
+                                            <td data-label="Total Orden" className="text-right">
+                                                <span className="apv-amount-text">
+                                                    {formatearPesos(ord.total_orden_calculado)} COP
+                                                </span>
+                                            </td>
+                                            <td data-label="Estado" className="text-center">
+                                                <span className="apv-status-badge status-revision">
+                                                    <span className="material-symbols-outlined icon-14">pending</span>
+                                                    <span>{ord.estado_orden || "Por cobrar"}</span>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {ventaAuditoria && (

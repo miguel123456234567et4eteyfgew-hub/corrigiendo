@@ -8,6 +8,7 @@ export async function apiRequest(path, options = {}) {
 
     const config = {
         method,
+        cache: "no-store",
         headers: {
             "Content-Type": "application/json",
             ...headers,
@@ -35,15 +36,18 @@ export async function apiRequest(path, options = {}) {
         }
     }
 
-    if (respuesta.status === 401 && !skipAuth) {
-        console.error("401 DETECTADO EN:", `${BASE_URL}${path}`, {
-            tokenEnviado: token,
-            respuestaBackend: data,
-        });
-        // cerrarSesion();
-        // if (window.location.pathname !== "/login") {
-        //     window.location.replace("/login");
-        // }
+    if (!respuesta.ok) {
+        if (respuesta.status === 401 && !skipAuth) {
+            cerrarSesion();
+            if (window.location.pathname !== "/login") {
+                window.location.replace("/login");
+            }
+        }
+        const mensaje = data?.error || data?.mensaje || `Error HTTP ${respuesta.status}`;
+        const err = new Error(mensaje);
+        err.status = respuesta.status;
+        err.data = data;
+        throw err;
     }
 
     return data;

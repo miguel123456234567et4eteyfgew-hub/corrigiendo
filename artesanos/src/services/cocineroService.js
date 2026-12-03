@@ -1,5 +1,7 @@
 import { apiRequest } from "./apiClient";
 
+export const obtenerCatalogosCocinero = () => apiRequest("/cocinero/catalogos");
+
 export const obtenerMiSedeCocinero = () => apiRequest("/cocinero/mi-sede");
 
 export const obtenerComandas = () => apiRequest("/cocinero/cocina");

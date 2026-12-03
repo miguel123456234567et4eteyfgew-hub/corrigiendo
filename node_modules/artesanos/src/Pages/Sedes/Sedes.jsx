@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { eliminarSede, obtenerAsignacionesSede } from "../../services/adminService";
+import {
+    actualizarSede,
+    crearSede,
+    eliminarSede,
+    obtenerAsignacionesSede,
+    obtenerSedes,
+} from "../../services/adminService";
 import "./Sedes.css";
 
 const textoTrabajadores = (n) =>
@@ -41,37 +47,90 @@ const Sedes = () => {
     const [modal, setModal] = useState(null);
     const [menuId, setMenuId] = useState(null);
     const [eliminando, setEliminando] = useState(false);
+    const [guardando, setGuardando] = useState(false);
+    const [cambiandoId, setCambiandoId] = useState(null);
+    const [nombreForm, setNombreForm] = useState("");
+    const [estadoForm, setEstadoForm] = useState("Activo");
+    const [errorModal, setErrorModal] = useState("");
     const [toast, setToast] = useState(null);
 
-    const cerrarModal = useCallback(() => setModal(null), []);
+    const cerrarModal = useCallback(() => {
+        setModal(null);
+        setErrorModal("");
+    }, []);
     const avisar = (titulo, mensaje) => setToast({ titulo, mensaje });
 
     const cargarSedes = useCallback(async () => {
         setCargando(true);
         setError("");
         try {
-            const asignaciones = await obtenerAsignacionesSede();
-            const lista = Array.isArray(asignaciones) ? asignaciones : [];
+            const [sedesRes, asignacionesRes] = await Promise.allSettled([
+                obtenerSedes(),
+                obtenerAsignacionesSede(),
+            ]);
+
+            if (sedesRes.status === "rejected" && asignacionesRes.status === "rejected") {
+                throw new Error(
+                    sedesRes.reason?.message ||
+                        asignacionesRes.reason?.message ||
+                        "No se pudo consultar la información de sedes."
+                );
+            }
+
+            if (sedesRes.status === "rejected") {
+                setError(
+                    sedesRes.reason?.message ||
+                        "No se pudo consultar el catálogo completo de sedes."
+                );
+            } else if (asignacionesRes.status === "rejected") {
+                setError(
+                    asignacionesRes.reason?.message ||
+                        "No se pudieron consultar las asignaciones de personal por sede."
+                );
+            }
+
+            const catalogo =
+                sedesRes.status === "fulfilled" && Array.isArray(sedesRes.value)
+                    ? sedesRes.value
+                    : [];
+            const lista =
+                asignacionesRes.status === "fulfilled" && Array.isArray(asignacionesRes.value)
+                    ? asignacionesRes.value
+                    : [];
             const agrupado = new Map();
 
+            catalogo.forEach((s) => {
+                const idNum = Number(s.idsede);
+                if (!Number.isFinite(idNum) || idNum <= 0) return;
+                agrupado.set(idNum, {
+                    id: idNum,
+                    nombre: s.nombre_sede,
+                    estado: s.estado_sede || "Activo",
+                    trabajadores: 0,
+                    asignacionesTotales: 0,
+                });
+            });
+
             lista.forEach((a) => {
-                if (!agrupado.has(a.idsede)) {
-                    agrupado.set(a.idsede, {
-                        id: a.idsede,
+                const idNum = Number(a.idsede);
+                if (!Number.isFinite(idNum) || idNum <= 0) return;
+                if (!agrupado.has(idNum)) {
+                    agrupado.set(idNum, {
+                        id: idNum,
                         nombre: a.nombre_sede,
                         estado: a.estado_sede || "Activo",
                         trabajadores: 0,
                         asignacionesTotales: 0,
                     });
                 }
-                const entry = agrupado.get(a.idsede);
+                const entry = agrupado.get(idNum);
                 entry.asignacionesTotales += 1;
                 if (a.situacion_asignacion === "Vigente") {
                     entry.trabajadores += 1;
                 }
             });
 
-            setSedes(Array.from(agrupado.values()));
+            setSedes(Array.from(agrupado.values()).sort((a, b) => a.id - b.id));
         } catch (err) {
             setError(err.message || "No se pudo consultar la información de sedes.");
         } finally {
@@ -104,9 +163,94 @@ const Sedes = () => {
         return () => clearTimeout(id);
     }, [toast]);
 
+    const abrirModalCrear = () => {
+        setNombreForm("");
+        setEstadoForm("Activo");
+        setErrorModal("");
+        setModal({ tipo: "crear" });
+    };
+
+    const abrirModalEditar = (sede) => {
+        setMenuId(null);
+        setNombreForm(sede.nombre || "");
+        setEstadoForm(sede.estado === "Inactivo" ? "Inactivo" : "Activo");
+        setErrorModal("");
+        setModal({ tipo: "editar", sede });
+    };
+
+    const confirmarCrear = async (e) => {
+        e.preventDefault();
+        const nombreLimpio = nombreForm.trim();
+        if (nombreLimpio.length < 2) {
+            setErrorModal("Ingresa un nombre válido de al menos 2 caracteres.");
+            return;
+        }
+        setGuardando(true);
+        setErrorModal("");
+        try {
+            await crearSede({ nombre_sede: nombreLimpio, estado_sede: estadoForm });
+            cerrarModal();
+            avisar("Sede registrada", `"${nombreLimpio}" fue creada correctamente.`);
+            await cargarSedes();
+        } catch (err) {
+            setErrorModal(err.message || "No se pudo crear la sede.");
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    const confirmarEditar = async (e) => {
+        e.preventDefault();
+        const nombreLimpio = nombreForm.trim();
+        if (nombreLimpio.length < 2) {
+            setErrorModal("Ingresa un nombre válido de al menos 2 caracteres.");
+            return;
+        }
+        setGuardando(true);
+        setErrorModal("");
+        try {
+            await actualizarSede(modal.sede.id, {
+                nombre_sede: nombreLimpio,
+                estado_sede: estadoForm,
+            });
+            cerrarModal();
+            avisar(
+                "Sede actualizada",
+                `"${nombreLimpio}" ahora figura con estado ${estadoForm}.`
+            );
+            await cargarSedes();
+        } catch (err) {
+            setErrorModal(err.message || "No se pudo actualizar la sede.");
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    const alternarEstadoSede = async (sede) => {
+        setMenuId(null);
+        const nuevoEstado = sede.estado === "Activo" ? "Inactivo" : "Activo";
+        setCambiandoId(sede.id);
+        setError("");
+        try {
+            await actualizarSede(sede.id, {
+                nombre_sede: sede.nombre,
+                estado_sede: nuevoEstado,
+            });
+            avisar(
+                nuevoEstado === "Inactivo" ? "Sede inactivada" : "Sede activada",
+                `"${sede.nombre}" pasó a estar ${nuevoEstado.toLowerCase()}.`
+            );
+            await cargarSedes();
+        } catch (err) {
+            setError(err.message || "No se pudo cambiar el estado de la sede.");
+        } finally {
+            setCambiandoId(null);
+        }
+    };
+
     const pedirEliminar = (sede) => {
         setMenuId(null);
-        setModal({ tipo: sede.asignacionesTotales > 0 ? "bloqueada" : "eliminar", sede });
+        setModal({ tipo: sede.trabajadores > 0 ? "bloqueada" : "eliminar", sede });
     };
 
     const confirmarEliminar = async () => {
@@ -139,15 +283,21 @@ const Sedes = () => {
                         <h1>Gestión de Sedes</h1>
                     </div>
                     <p>
-                        Consulta las sucursales con personal asignado y su estado operativo en{" "}
+                        Consulta, registra, actualiza y administra las sucursales y su estado operativo en{" "}
                         <strong>Artesanos Pizza Laboyana</strong>.
                     </p>
                 </div>
 
-                <button type="button" className="sed-nueva" onClick={() => navigate("/trabajadores")}>
-                    <span className="material-symbols-outlined">groups</span>
-                    Asignar personal
-                </button>
+                <div className="sed-top__acciones">
+                    <button type="button" className="sed-btn sed-btn--soft" onClick={() => navigate("/trabajadores")}>
+                        <span className="material-symbols-outlined">groups</span>
+                        Asignar personal
+                    </button>
+                    <button type="button" className="sed-nueva" onClick={abrirModalCrear}>
+                        <span className="material-symbols-outlined">add</span>
+                        Nueva sede
+                    </button>
+                </div>
             </header>
 
             <div className="sed-banner">
@@ -155,8 +305,8 @@ const Sedes = () => {
                     <span className="material-symbols-outlined">info</span>
                 </div>
                 <p>
-                    <strong>Regla de integridad:</strong> solo es posible eliminar sedes sin asignaciones de
-                    trabajadores registradas.
+                    <strong>Regla de integridad:</strong> solo es posible eliminar sedes que no tengan trabajadores
+                    vigentes asignados en este momento.
                 </p>
             </div>
 
@@ -177,7 +327,7 @@ const Sedes = () => {
                         </div>
                         <div>
                             <h2>Listado de sedes</h2>
-                            <p>Sedes activas e historial de asignaciones de personal</p>
+                            <p>Sucursales registradas y colaboradores asignados actualmente</p>
                         </div>
                     </div>
                     <span className="sed-count">
@@ -188,7 +338,7 @@ const Sedes = () => {
                 {cargando ? (
                     <p className="sed-vacio">Cargando sedes desde el servidor...</p>
                 ) : sedes.length === 0 ? (
-                    <p className="sed-vacio">No hay sedes con asignaciones registradas en este momento.</p>
+                    <p className="sed-vacio">No hay sedes registradas en este momento.</p>
                 ) : (
                     <ul className="sed-lista">
                         {sedes.map((sede) => {
@@ -224,6 +374,7 @@ const Sedes = () => {
                                                 aria-label={`Opciones de ${sede.nombre}`}
                                                 aria-expanded={menuId === sede.id}
                                                 aria-haspopup="true"
+                                                disabled={cambiandoId === sede.id}
                                                 onClick={() => setMenuId(menuId === sede.id ? null : sede.id)}
                                             >
                                                 <span className="material-symbols-outlined">more_vert</span>
@@ -231,6 +382,16 @@ const Sedes = () => {
 
                                             {menuId === sede.id && (
                                                 <div className="sed-menu__lista">
+                                                    <button type="button" onClick={() => abrirModalEditar(sede)}>
+                                                        <span className="material-symbols-outlined">edit</span>
+                                                        Editar sede
+                                                    </button>
+                                                    <button type="button" onClick={() => alternarEstadoSede(sede)}>
+                                                        <span className="material-symbols-outlined">
+                                                            {activa ? "visibility_off" : "visibility"}
+                                                        </span>
+                                                        {activa ? "Pasar a inactiva" : "Activar sede"}
+                                                    </button>
                                                     <button type="button" onClick={() => navigate("/trabajadores")}>
                                                         <span className="material-symbols-outlined">groups</span>
                                                         Ver colaboradores
@@ -254,6 +415,98 @@ const Sedes = () => {
                 )}
             </section>
 
+            {(modal?.tipo === "crear" || modal?.tipo === "editar") && (
+                <Modal
+                    onCerrar={cerrarModal}
+                    ancho="md"
+                    etiqueta={modal.tipo === "editar" ? "sed-editar-titulo" : "sed-crear-titulo"}
+                >
+                    <header className="sed-modal__head">
+                        <div className="sed-modal__title">
+                            <div className="sed-modal__icon">
+                                <span className="material-symbols-outlined">
+                                    {modal.tipo === "editar" ? "edit_location_alt" : "add_business"}
+                                </span>
+                            </div>
+                            <div>
+                                <h3 id={modal.tipo === "editar" ? "sed-editar-titulo" : "sed-crear-titulo"}>
+                                    {modal.tipo === "editar" ? "Actualizar sede" : "Registrar nueva sede"}
+                                </h3>
+                                <p>
+                                    {modal.tipo === "editar"
+                                        ? "Modifica el nombre o estado operativo de la sucursal"
+                                        : "Agrega una sucursal operativa al sistema"}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            className="sed-icon-btn"
+                            aria-label="Cerrar"
+                            onClick={cerrarModal}
+                        >
+                            <span className="material-symbols-outlined">close</span>
+                        </button>
+                    </header>
+
+                    <form
+                        className="sed-modal__form"
+                        onSubmit={modal.tipo === "editar" ? confirmarEditar : confirmarCrear}
+                    >
+                        <div className="sed-field">
+                            <label htmlFor="sed-nombre">Nombre de la sede *</label>
+                            <input
+                                id="sed-nombre"
+                                type="text"
+                                className="sed-input"
+                                value={nombreForm}
+                                onChange={(e) => setNombreForm(e.target.value)}
+                                placeholder="Ej: Sede Centro Comercial"
+                                maxLength={100}
+                                autoFocus
+                                required
+                            />
+                            <p className="sed-help">
+                                Usa un nombre único que permita identificar la sucursal en reportes y asignaciones.
+                            </p>
+                        </div>
+
+                        <div className="sed-field">
+                            <label htmlFor="sed-estado">Estado operativo</label>
+                            <select
+                                id="sed-estado"
+                                className="sed-input"
+                                value={estadoForm}
+                                onChange={(e) => setEstadoForm(e.target.value)}
+                            >
+                                <option value="Activo">Activo</option>
+                                <option value="Inactivo">Inactivo</option>
+                            </select>
+                        </div>
+
+                        {errorModal && (
+                            <p className="sed-error" role="alert">
+                                {errorModal}
+                            </p>
+                        )}
+
+                        <div className="sed-modal__actions">
+                            <button type="button" className="sed-btn sed-btn--ghost" onClick={cerrarModal}>
+                                Cancelar
+                            </button>
+                            <button type="submit" className="sed-btn sed-btn--main" disabled={guardando}>
+                                <span className="material-symbols-outlined">check</span>
+                                {guardando
+                                    ? "Guardando..."
+                                    : modal.tipo === "editar"
+                                    ? "Guardar cambios"
+                                    : "Crear sede"}
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
+            )}
+
             {modal?.tipo === "bloqueada" && (
                 <Modal onCerrar={cerrarModal} ancho="md" etiqueta="sed-bloq-titulo">
                     <div className="sed-aviso">
@@ -262,7 +515,9 @@ const Sedes = () => {
                         </div>
                         <h3 id="sed-bloq-titulo">No se puede eliminar la sede</h3>
                         <p>
-                            La sede <strong>{modal.sede.nombre}</strong> tiene asignaciones de colaboradores registradas en el historial.
+                            La sede <strong>{modal.sede.nombre}</strong> tiene{" "}
+                            <strong>{textoTrabajadores(modal.sede.trabajadores)}</strong> en este momento.
+                            Finaliza sus asignaciones primero para poder eliminarla.
                         </p>
                     </div>
                     <footer className="sed-aviso__pie">

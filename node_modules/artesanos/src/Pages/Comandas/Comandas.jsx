@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "material-symbols/outlined.css";
 import "./Comandas.css";
 import mascota from "../../assets/mascota.png";
-import { obtenerComandas, actualizarEstadoPlato } from "../../services/cocineroService";
+import { obtenerCatalogosCocinero, obtenerComandas, actualizarEstadoPlato } from "../../services/cocineroService";
 import { obtenerPlatos } from "../../services/menuService";
 import { ESTADO_PLATO_IDS } from "../../services/catalogos";
+import { obtenerUsuario } from "../../Utils/session";
 
 const FILTROS = [
     { id: "all", etiqueta: "Todas" },
@@ -29,17 +30,40 @@ const BADGE_PLATO = {
 
 const mapEstadoOrden = (texto = "") => {
     const s = String(texto).toLowerCase();
-    if (s.includes("cancel")) return "cancelled";
-    if (s.includes("list") || s.includes("entreg") || s.includes("prep")) return "completed";
-    if (s.includes("proceso") || s.includes("horno")) return "in-progress";
+    if (s.includes("cancel") || s.includes("anul")) return "cancelled";
+    if (
+        s.includes("proceso") ||
+        s.includes("horno") ||
+        s.includes("barra") ||
+        s.includes("en prep") ||
+        s.includes("cocin")
+    ) {
+        return "in-progress";
+    }
+    if (
+        s.includes("list") ||
+        s.includes("entreg") ||
+        s.includes("preparad") ||
+        s.includes("complet") ||
+        s.includes("factur")
+    ) {
+        return "completed";
+    }
     return "pending";
 };
 
 const mapEstadoPlato = (texto = "") => {
     const s = String(texto).toLowerCase();
-    if (s.includes("cancel")) return "cancelled";
-    if (s.includes("prep") || s.includes("list")) return "ready";
-    if (s.includes("proceso")) return "in-progress";
+    if (s.includes("cancel") || s.includes("anul")) return "cancelled";
+    if (
+        s.includes("proceso") ||
+        s.includes("horno") ||
+        s.includes("barra") ||
+        s.includes("en prep")
+    ) {
+        return "in-progress";
+    }
+    if (s.includes("preparad") || s.includes("list") || s.includes("termin")) return "ready";
     return "pending";
 };
 
@@ -104,7 +128,7 @@ const ModalCancelar = ({ plato, onCerrar, onConfirmar, enviando }) => {
 };
 
 /* ---------- Plato ---------- */
-const Plato = ({ plato, onCambiarEstado, onCancelar, ocupado }) => {
+const Plato = ({ plato, onCambiarEstado, onCancelar, ocupado, soloLectura = false }) => {
     const badge = BADGE_PLATO[plato.estado];
     const etiquetaProceso = plato.estacion === "barra" ? "En barra" : "En horno";
 
@@ -121,47 +145,49 @@ const Plato = ({ plato, onCambiarEstado, onCancelar, ocupado }) => {
                 <span className={`com-badge com-badge--${badge.clase}`}>{plato.estadoTexto || badge.texto}</span>
             </div>
 
-            <div className="com-plato__acciones">
-                <button
-                    type="button"
-                    disabled={ocupado}
-                    className={`com-accion ${plato.estado === "pending" ? "com-accion--pendiente-activa" : "com-accion--pendiente"}`}
-                    onClick={() => onCambiarEstado(plato, "pending")}
-                >
-                    Pendiente
-                </button>
-                <button
-                    type="button"
-                    disabled={ocupado}
-                    className={`com-accion ${plato.estado === "in-progress" ? "com-accion--proceso-activa" : "com-accion--proceso"}`}
-                    onClick={() => onCambiarEstado(plato, "in-progress")}
-                >
-                    {etiquetaProceso}
-                </button>
-                <button
-                    type="button"
-                    disabled={ocupado}
-                    className={`com-accion ${plato.estado === "ready" ? "com-accion--lista-activa" : "com-accion--lista"}`}
-                    onClick={() => onCambiarEstado(plato, "ready")}
-                >
-                    Listo
-                </button>
-                <button
-                    type="button"
-                    disabled={ocupado || plato.estado === "cancelled"}
-                    className="com-accion com-accion--cerrar"
-                    onClick={() => onCancelar(plato)}
-                    aria-label={`Cancelar ${plato.nombre}`}
-                >
-                    <Icono nombre="close" />
-                </button>
-            </div>
+            {!soloLectura && (
+                <div className="com-plato__acciones">
+                    <button
+                        type="button"
+                        disabled={ocupado}
+                        className={`com-accion ${plato.estado === "pending" ? "com-accion--pendiente-activa" : "com-accion--pendiente"}`}
+                        onClick={() => onCambiarEstado(plato, "pending")}
+                    >
+                        Pendiente
+                    </button>
+                    <button
+                        type="button"
+                        disabled={ocupado}
+                        className={`com-accion ${plato.estado === "in-progress" ? "com-accion--proceso-activa" : "com-accion--proceso"}`}
+                        onClick={() => onCambiarEstado(plato, "in-progress")}
+                    >
+                        {etiquetaProceso}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={ocupado}
+                        className={`com-accion ${plato.estado === "ready" ? "com-accion--lista-activa" : "com-accion--lista"}`}
+                        onClick={() => onCambiarEstado(plato, "ready")}
+                    >
+                        Listo
+                    </button>
+                    <button
+                        type="button"
+                        disabled={ocupado || plato.estado === "cancelled"}
+                        className="com-accion com-accion--cerrar"
+                        onClick={() => onCancelar(plato)}
+                        aria-label={`Cancelar ${plato.nombre}`}
+                    >
+                        <Icono nombre="close" />
+                    </button>
+                </div>
+            )}
         </div>
     );
 };
 
 /* ---------- Tarjeta de orden ---------- */
-const TarjetaOrden = ({ orden, onCambiarEstado, onCancelar, onCompletarOrden, ocupado }) => {
+const TarjetaOrden = ({ orden, onCambiarEstado, onCancelar, onCompletarOrden, ocupado, soloLectura = false }) => {
     const badge = BADGE_ORDEN[orden.estado];
     const tienePendientes = orden.platos.some((p) => p.estado !== "ready" && p.estado !== "cancelled");
 
@@ -201,11 +227,12 @@ const TarjetaOrden = ({ orden, onCambiarEstado, onCancelar, onCompletarOrden, oc
                         onCambiarEstado={onCambiarEstado}
                         onCancelar={onCancelar}
                         ocupado={ocupado}
+                        soloLectura={soloLectura}
                     />
                 ))}
             </div>
 
-            {tienePendientes && (
+            {!soloLectura && tienePendientes ? (
                 <button
                     type="button"
                     className="com-completar"
@@ -215,31 +242,45 @@ const TarjetaOrden = ({ orden, onCambiarEstado, onCancelar, onCompletarOrden, oc
                     <Icono nombre="done_all" />
                     Completar orden completa
                 </button>
-            )}
+            ) : orden.estado === "completed" ? (
+                <div className="com-sync" style={{ marginTop: "auto", paddingTop: "0.25rem" }}>
+                    <span className="com-sync__punto" />
+                    <span>Lista para cobrar en caja</span>
+                </div>
+            ) : null}
         </article>
     );
 };
 
 /* ---------- Página ---------- */
 const Comandas = () => {
+    const usuario = obtenerUsuario();
+    const soloLectura = usuario?.rol === "admin";
     const [rows, setRows] = useState([]);
     const [platosMenu, setPlatosMenu] = useState([]);
+    const [estadosPlatoCat, setEstadosPlatoCat] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [actualizando, setActualizando] = useState(false);
     const [error, setError] = useState("");
+    const [mensaje, setMensaje] = useState("");
     const [filtro, setFiltro] = useState("all");
+    const [sedeFiltro, setSedeFiltro] = useState("ALL");
     const [cancelando, setCancelando] = useState(null);
 
     const cargar = useCallback(async () => {
         setCargando(true);
         setError("");
         try {
-            const [cocinaRes, menuRes] = await Promise.all([
+            const [cocinaRes, menuRes, catRes] = await Promise.all([
                 obtenerComandas(),
                 obtenerPlatos().catch(() => []),
+                obtenerCatalogosCocinero().catch(() => null),
             ]);
             setRows(Array.isArray(cocinaRes) ? cocinaRes : []);
             setPlatosMenu(Array.isArray(menuRes) ? menuRes : []);
+            if (catRes?.estadosPlato) {
+                setEstadosPlatoCat(Array.isArray(catRes.estadosPlato) ? catRes.estadosPlato : []);
+            }
         } catch (err) {
             setError(err.message || "No se pudo cargar la cola de cocina.");
         } finally {
@@ -262,6 +303,14 @@ const Comandas = () => {
 
     const estadoPlatoIds = useMemo(() => {
         const ids = { ...ESTADO_PLATO_IDS };
+        estadosPlatoCat.forEach((item) => {
+            const k = mapEstadoPlato(item.nombre);
+            if (!item.id) return;
+            if (k === "pending") ids.pendiente = Number(item.id);
+            if (k === "in-progress") ids.enProceso = Number(item.id);
+            if (k === "ready") ids.preparado = Number(item.id);
+            if (k === "cancelled") ids.cancelado = Number(item.id);
+        });
         rows.forEach((r) => {
             const k = mapEstadoPlato(r.estado_ordenplato);
             if (!r.idestadoordenplato) return;
@@ -271,7 +320,7 @@ const Comandas = () => {
             if (k === "cancelled") ids.cancelado = Number(r.idestadoordenplato);
         });
         return ids;
-    }, [rows]);
+    }, [rows, estadosPlatoCat]);
 
     const ordenes = useMemo(() => {
         const map = new Map();
@@ -311,16 +360,30 @@ const Comandas = () => {
         return estadoPlatoIds.pendiente;
     };
 
+    const nombreParaClaveEstado = (clave) => {
+        if (clave === "in-progress") return "En proceso";
+        if (clave === "ready") return "Preparado";
+        if (clave === "cancelled") return "Cancelado";
+        return "Pendiente";
+    };
+
     const cambiarEstadoPlato = async (plato, nuevaClave) => {
         setError("");
+        setMensaje("");
         setActualizando(true);
         try {
             await actualizarEstadoPlato({
                 idorden: plato.idorden,
                 idmenuplato: plato.idmenuplato,
                 idestadoordenplato: idParaClaveEstado(nuevaClave),
+                estado_nombre: nombreParaClaveEstado(nuevaClave),
             });
             await cargar();
+            if (nuevaClave === "ready") {
+                setMensaje(`Plato "${plato.nombre}" de la Orden #${plato.idorden} marcado como preparado.`);
+            } else if (nuevaClave === "cancelled") {
+                setMensaje(`Plato "${plato.nombre}" de la Orden #${plato.idorden} cancelado.`);
+            }
         } catch (err) {
             setError(err.message || "No se pudo actualizar el estado del plato.");
         } finally {
@@ -340,6 +403,7 @@ const Comandas = () => {
         if (!pendientes.length) return;
 
         setError("");
+        setMensaje("");
         setActualizando(true);
         try {
             for (const plato of pendientes) {
@@ -347,9 +411,11 @@ const Comandas = () => {
                     idorden: plato.idorden,
                     idmenuplato: plato.idmenuplato,
                     idestadoordenplato: estadoPlatoIds.preparado,
+                    estado_nombre: "Preparado",
                 });
             }
             await cargar();
+            setMensaje(`Orden #${orden.id} completada y lista para facturar en caja.`);
         } catch (err) {
             setError(err.message || "No se pudo completar toda la orden.");
         } finally {
@@ -357,7 +423,17 @@ const Comandas = () => {
         }
     };
 
-    const visibles = ordenes.filter((o) => filtro === "all" || o.estado === filtro);
+    const sedesDisponibles = useMemo(
+        () => [...new Set(ordenes.map((o) => o.sede).filter(Boolean))].sort(),
+        [ordenes]
+    );
+
+    const ordenesPorSede = useMemo(
+        () => ordenes.filter((o) => sedeFiltro === "ALL" || o.sede === sedeFiltro),
+        [ordenes, sedeFiltro]
+    );
+
+    const visibles = ordenesPorSede.filter((o) => filtro === "all" || o.estado === filtro);
 
     return (
         <section className="com-pagina">
@@ -368,8 +444,9 @@ const Comandas = () => {
                 <div className="com-banner__texto">
                     <h1>Comandas de cocina</h1>
                     <p>
-                        Control de preparación de platos en horno y barra. Actualiza el estado de cada plato
-                        para sincronizar automáticamente la orden.
+                        {soloLectura
+                            ? "Vista de supervisión (solo lectura): consulta el estado de las comandas por sede sin modificar platos ni estados."
+                            : "Control de preparación de platos en horno y barra. Actualiza el estado de cada plato para completar la comanda y enviarla a caja."}
                     </p>
                 </div>
 
@@ -383,6 +460,37 @@ const Comandas = () => {
                     </div>
                 </div>
             </div>
+
+            {mensaje && (
+                <div
+                    role="status"
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.75rem",
+                        padding: "0.75rem 1rem",
+                        borderRadius: "0.75rem",
+                        background: "var(--c-secondary-container)",
+                        color: "var(--c-on-secondary-container)",
+                        marginBottom: "1rem",
+                        fontWeight: 600,
+                    }}
+                >
+                    <span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <Icono nombre="check_circle" />
+                        {mensaje}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setMensaje("")}
+                        aria-label="Cerrar notificación"
+                        style={{ border: 0, background: "transparent", color: "inherit" }}
+                    >
+                        <Icono nombre="close" />
+                    </button>
+                </div>
+            )}
 
             {error && (
                 <div className="com-vacio" role="alert" style={{ marginBottom: "1rem" }}>
@@ -405,12 +513,28 @@ const Comandas = () => {
                             onClick={() => setFiltro(f.id)}
                         >
                             {f.etiqueta}
-                            {f.id === "all" && ` (${ordenes.length})`}
+                            {f.id === "all" && ` (${ordenesPorSede.length})`}
                         </button>
                     ))}
                 </div>
 
                 <div className="com-barra__derecha">
+                    {sedesDisponibles.length > 1 && (
+                        <select
+                            aria-label="Filtrar comandas por sede"
+                            className="com-orden-por"
+                            style={{ border: 0, cursor: "pointer" }}
+                            value={sedeFiltro}
+                            onChange={(e) => setSedeFiltro(e.target.value)}
+                        >
+                            <option value="ALL">Todas las sedes</option>
+                            {sedesDisponibles.map((s) => (
+                                <option key={s} value={s}>
+                                    {s}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                     <button
                         type="button"
                         className="com-filtro"
@@ -443,12 +567,13 @@ const Comandas = () => {
                             onCancelar={setCancelando}
                             onCompletarOrden={completarOrden}
                             ocupado={actualizando}
+                            soloLectura={soloLectura}
                         />
                     ))}
                 </div>
             )}
 
-            {cancelando && (
+            {!soloLectura && cancelando && (
                 <ModalCancelar
                     plato={cancelando}
                     onCerrar={() => setCancelando(null)}
