@@ -6,7 +6,6 @@ import "./Menu.css";
 
 const TIPOS_SUGERIDOS = [
     { valor: "Pizza", icono: "local_pizza", color: "primario" },
-    { valor: "Calzones", icono: "lunch_dining", color: "terciario" },
     { valor: "Limonadas", icono: "local_bar", color: "secundario" },
     { valor: "Sodas", icono: "water_full", color: "secundario" },
     { valor: "Bebidas", icono: "sports_bar", color: "secundario" },
@@ -227,7 +226,7 @@ const ModalPlato = ({ plato, onCerrar, onGuardado }) => {
                             list="men-tipos-lista"
                             value={tipo}
                             onChange={(e) => setTipo(e.target.value)}
-                            placeholder="Ej. Pizza, Bebidas, Calzones"
+                            placeholder="Ej. Pizza, Bebidas, Sodas"
                             required
                         />
                         <datalist id="men-tipos-lista">

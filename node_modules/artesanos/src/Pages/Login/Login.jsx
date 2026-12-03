@@ -93,7 +93,7 @@ const Login = () => {
                         <div>
                             <header className="form-header">
                                 <h1>Iniciar sesión</h1>
-                                <p>Ingresa tu correo o usuario asignado para acceder a la plataforma.</p>
+                                <p>Ingresa con tu usuario asignado para acceder a la plataforma.</p>
                             </header>
 
                             {error && (
@@ -111,13 +111,13 @@ const Login = () => {
 
                             <form className="form" onSubmit={handleSubmit}>
                                 <div>
-                                    <label htmlFor="usuario">Correo electrónico o nombre de usuario</label>
+                                    <label htmlFor="usuario">Nombre de usuario</label>
                                     <div className="field">
                                         <span className="material-symbols-outlined field__icon">person</span>
                                         <input
                                             id="usuario"
                                             type="text"
-                                            placeholder="Correo electrónico o usuario"
+                                            placeholder="usuario"
                                             value={usuario}
                                             onChange={(e) => setUsuario(e.target.value)}
                                             required
