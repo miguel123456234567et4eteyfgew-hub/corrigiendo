@@ -522,7 +522,7 @@ function executeMockQuery(sql, params = [], pgUsername = 'usr_bd_admin') {
 
   if (q.includes('inventario.EstadoInventarioProducto')) {
     return {
-      rows: Object.entries(ESTADO_INV_PRODUCTO_BY_ID).map(([id, nombre]) => ({
+      rows: Object.entries(ESTADO_INV_PROD_BY_ID).map(([id, nombre]) => ({
         idestadoinvpro: Number(id),
         estado_inventariopro: nombre,
       })),
@@ -1123,7 +1123,7 @@ function executeMockQuery(sql, params = [], pgUsername = 'usr_bd_admin') {
     const grupos = new Map();
 
     memoryState.ventas.forEach((v) => {
-      if (!String(v.fecha_venta).startsWith(prefix)) return;
+      if (!String(v.fecha_venta || '').slice(0, 7).startsWith(prefix)) return;
       const asig = memoryState.asignaciones.find((a) => a.idsedetrab === v.idsedetrab);
       if (idsede && Number(asig?.idsede) !== Number(idsede)) return;
       const key = `${v.idestadoventa}-${v.idmetodopagoventa}`;
@@ -1150,8 +1150,9 @@ function executeMockQuery(sql, params = [], pgUsername = 'usr_bd_admin') {
 
     memoryState.ordenes.forEach((o) => {
       if (o.idestadoorden === 200400004) return;
-      if (inicio && o.fecha_orden < inicio) return;
-      if (fin && o.fecha_orden > fin) return;
+      const fecha = String(o.fecha_orden || '').slice(0, 10);
+      if (inicio && fecha < String(inicio).slice(0, 10)) return;
+      if (fin && fecha > String(fin).slice(0, 10)) return;
       const asig = memoryState.asignaciones.find((a) => a.idsedetrab === o.idsedetrab);
       if (idsede && Number(asig?.idsede) !== Number(idsede)) return;
 
@@ -1178,13 +1179,16 @@ function executeMockQuery(sql, params = [], pgUsername = 'usr_bd_admin') {
   }
 
   if (q.includes('operacion.fn_ranking_clientes_frecuentes')) {
-    const [inicio, fin, limite] = params;
+    const [inicio, fin, limite, idsede] = params;
     const cliMap = new Map();
 
     memoryState.ordenes.forEach((o) => {
       if (o.idestadoorden === 200400004) return;
-      if (inicio && o.fecha_orden < inicio) return;
-      if (fin && o.fecha_orden > fin) return;
+      const fecha = String(o.fecha_orden || '').slice(0, 10);
+      if (inicio && fecha < String(inicio).slice(0, 10)) return;
+      if (fin && fecha > String(fin).slice(0, 10)) return;
+      const asig = memoryState.asignaciones.find((a) => a.idsedetrab === o.idsedetrab);
+      if (idsede && Number(asig?.idsede) !== Number(idsede)) return;
       const cli = memoryState.clientes.find((c) => c.idcliente === o.idcliente);
       if (!cli) return;
       if (!cliMap.has(cli.idcliente)) {
@@ -1193,16 +1197,16 @@ function executeMockQuery(sql, params = [], pgUsername = 'usr_bd_admin') {
           nombre_cliente: nombreCompletoCliente(cli),
           telefono_cliente: cli.telefono_cliente,
           total_ordenes: 0,
-          ultima_orden: o.fecha_orden,
+          ultima_orden: fecha,
         });
       }
       const entry = cliMap.get(cli.idcliente);
       entry.total_ordenes += 1;
-      if (o.fecha_orden > entry.ultima_orden) entry.ultima_orden = o.fecha_orden;
+      if (fecha > entry.ultima_orden) entry.ultima_orden = fecha;
     });
 
     const rows = Array.from(cliMap.values())
-      .sort((a, b) => b.total_ordenes - a.total_ordenes)
+      .sort((a, b) => b.total_ordenes - a.total_ordenes || String(b.ultima_orden).localeCompare(String(a.ultima_orden)))
       .slice(0, Number(limite) || 10);
     return { rows };
   }

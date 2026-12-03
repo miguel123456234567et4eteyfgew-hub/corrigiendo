@@ -314,10 +314,11 @@
     display: block;
 }
 
-.rep-select select {
+.rep-select select,
+.rep-input {
     width: 100%;
-    padding: 0.625rem 2.25rem 0.625rem 0.75rem;
-    appearance: none;
+    height: 44px;
+    padding: 0.625rem 0.75rem;
     border: 1px solid var(--c-surface-high);
     border-radius: 0.5rem;
     background: var(--c-surface-low);
@@ -329,7 +330,13 @@
     cursor: pointer;
 }
 
-.rep-select select:focus {
+.rep-select select {
+    padding-right: 2.25rem;
+    appearance: none;
+}
+
+.rep-select select:focus,
+.rep-input:focus {
     outline: none;
     box-shadow: 0 0 0 2px var(--c-primary);
 }
@@ -900,6 +907,7 @@
 
 .rep-segmentos {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
     padding: 0.25rem;

@@ -42,6 +42,13 @@ const iniciales = (nombre = "") =>
         .join("")
         .toUpperCase() || "?";
 
+const nivelCliente = (ordenes) => {
+    const n = Number(ordenes || 0);
+    if (n >= 5) return { etiqueta: "VIP", clase: "rep-nivel--vip" };
+    if (n >= 2) return { etiqueta: "Frecuente", clase: "rep-nivel--frecuente" };
+    return { etiqueta: "Regular", clase: "rep-nivel--regular" };
+};
+
 const Icono = ({ nombre, className = "", lleno = false }) => (
     <span className={`material-symbols-outlined ${lleno ? "rep-lleno" : ""} ${className}`} aria-hidden="true">
         {nombre}
@@ -105,8 +112,14 @@ const Reportes = () => {
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
 
+    const rangoActual = useMemo(() => rangoDelMes(mesAnio), [mesAnio]);
+
     useEffect(() => {
-        Promise.all([obtenerSedes().catch(() => []), obtenerAsignacionesSede(), obtenerPlatos()])
+        Promise.all([
+            obtenerSedes().catch(() => []),
+            obtenerAsignacionesSede().catch(() => []),
+            obtenerPlatos().catch(() => []),
+        ])
             .then(([sedesRes, asigRes, menuRes]) => {
                 const sedesCat = Array.isArray(sedesRes) ? sedesRes : [];
                 const asigs = Array.isArray(asigRes) ? asigRes : [];
@@ -142,15 +155,37 @@ const Reportes = () => {
             const { anio, mes, inicio, fin } = rangoDelMes(mesAnio);
             const idsede = sede ? Number(sede) : null;
 
-            const [repVentas, repPlatos, repClientes] = await Promise.all([
+            const [resVentas, resPlatos, resClientes] = await Promise.allSettled([
                 obtenerReporteVentasMes({ anio, mes, idsede }),
                 obtenerRankingPlatos({ inicio, fin, idsede }),
-                obtenerRankingClientes({ inicio, fin, limite: 10 }),
+                obtenerRankingClientes({ inicio, fin, idsede, limite: 10 }),
             ]);
 
-            setVentasMes(Array.isArray(repVentas) ? repVentas : []);
-            setRankingPlatos(Array.isArray(repPlatos) ? repPlatos : []);
-            setRankingClientes(Array.isArray(repClientes) ? repClientes : []);
+            const errores = [];
+            if (resVentas.status === "fulfilled") {
+                setVentasMes(Array.isArray(resVentas.value) ? resVentas.value : []);
+            } else {
+                setVentasMes([]);
+                errores.push(resVentas.reason?.message || "ventas del mes");
+            }
+
+            if (resPlatos.status === "fulfilled") {
+                setRankingPlatos(Array.isArray(resPlatos.value) ? resPlatos.value : []);
+            } else {
+                setRankingPlatos([]);
+                errores.push(resPlatos.reason?.message || "ranking de platos");
+            }
+
+            if (resClientes.status === "fulfilled") {
+                setRankingClientes(Array.isArray(resClientes.value) ? resClientes.value : []);
+            } else {
+                setRankingClientes([]);
+                errores.push(resClientes.reason?.message || "ranking de clientes");
+            }
+
+            if (errores.length > 0) {
+                setError(`Algunos indicadores no pudieron cargarse: ${errores.join(" • ")}`);
+            }
         } catch (err) {
             setError(err.message || "No se pudieron cargar los reportes.");
         } finally {
@@ -168,6 +203,8 @@ const Reportes = () => {
     const resumen = useMemo(() => {
         let totalFacturado = 0;
         let cantidadEfectivas = 0;
+        let pendientesCantidad = 0;
+        let pendientesMonto = 0;
         let canceladasCantidad = 0;
         let canceladasMonto = 0;
         const porMetodo = new Map();
@@ -180,24 +217,40 @@ const Reportes = () => {
             if (est.includes("cancel") || est.includes("anul")) {
                 canceladasCantidad += cant;
                 canceladasMonto += monto;
+            } else if (est.includes("pend")) {
+                pendientesCantidad += cant;
+                pendientesMonto += monto;
             } else {
                 totalFacturado += monto;
                 cantidadEfectivas += cant;
-                const clave = row.metodopago_venta || `Método ${row.idmetodopagoventa}`;
+                const clave = row.metodopago_venta || `Método ${row.idmetodopagoventa || ""}`.trim();
                 porMetodo.set(clave, (porMetodo.get(clave) || 0) + monto);
             }
         });
 
-        const pagos = Array.from(porMetodo.entries()).map(([etiqueta, monto], idx) => ({
-            id: etiqueta,
-            etiqueta,
-            montoNum: monto,
-            monto: formatearPesos(monto),
-            pct: totalFacturado > 0 ? (monto / totalFacturado) * 100 : 0,
-            color: COLORES_METODO[idx % COLORES_METODO.length],
-        }));
+        const ticketPromedio = cantidadEfectivas > 0 ? Math.round(totalFacturado / cantidadEfectivas) : 0;
 
-        return { totalFacturado, cantidadEfectivas, canceladasCantidad, canceladasMonto, pagos };
+        const pagos = Array.from(porMetodo.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([etiqueta, monto], idx) => ({
+                id: etiqueta,
+                etiqueta,
+                montoNum: monto,
+                monto: formatearPesos(monto),
+                pct: totalFacturado > 0 ? (monto / totalFacturado) * 100 : 0,
+                color: COLORES_METODO[idx % COLORES_METODO.length],
+            }));
+
+        return {
+            totalFacturado,
+            cantidadEfectivas,
+            pendientesCantidad,
+            pendientesMonto,
+            canceladasCantidad,
+            canceladasMonto,
+            ticketPromedio,
+            pagos,
+        };
     }, [ventasMes]);
 
     const platosEnriquecidos = useMemo(() => {
@@ -211,8 +264,8 @@ const Reportes = () => {
             return {
                 pos: i + 1,
                 idmenuplato: r.idmenuplato,
-                nombre: infoMenu?.nombre || `Plato #${r.idmenuplato}`,
-                tipo: infoMenu?.tipo || "Menú",
+                nombre: infoMenu?.nombre || r.nombre_plato || `Plato #${r.idmenuplato}`,
+                tipo: infoMenu?.tipo || r.tipo_plato || "Menú",
                 unidades,
                 ordenes: Number(r.numero_ordenes || 0),
                 ingresos,
@@ -228,23 +281,33 @@ const Reportes = () => {
         [platosEnriquecidos]
     );
 
+    const filtroActivo = filtroPlatos === "all" || tiposPlato.includes(filtroPlatos) ? filtroPlatos : "all";
+
     const platosVisibles = platosEnriquecidos.filter(
-        (p) => filtroPlatos === "all" || p.tipo === filtroPlatos
+        (p) => filtroActivo === "all" || p.tipo === filtroActivo
     );
+
+    const nombreSedeActual = useMemo(() => {
+        if (!sede) return "Todas las sedes";
+        return sedes.find((s) => s.idsede === sede)?.nombre || `Sede #${sede}`;
+    }, [sede, sedes]);
 
     const exportarCSV = () => {
         const filas = [
-            ["Tipo", "Detalle", "Cantidad", "Monto COP"],
-            ...resumen.pagos.map((p) => ["Pago", p.etiqueta, "-", String(p.montoNum)]),
-            ...platosEnriquecidos.map((p) => ["Plato", p.nombre, String(p.unidades), String(p.ingresos)]),
-            ...rankingClientes.map((c) => ["Cliente", c.nombre_cliente, String(c.total_ordenes), "-"]),
+            ["Sección", "Detalle", "Sede / Categoría", "Cantidad", "Monto COP"],
+            ["Resumen", "Total facturado", nombreSedeActual, String(resumen.cantidadEfectivas), String(resumen.totalFacturado)],
+            ["Resumen", "Ticket promedio", nombreSedeActual, "-", String(resumen.ticketPromedio)],
+            ["Resumen", "Ventas canceladas", nombreSedeActual, String(resumen.canceladasCantidad), String(resumen.canceladasMonto)],
+            ...resumen.pagos.map((p) => ["Pago", p.etiqueta, nombreSedeActual, `${p.pct.toFixed(1)}%`, String(p.montoNum)]),
+            ...platosVisibles.map((p) => ["Plato", p.nombre, p.tipo, String(p.unidades), String(p.ingresos)]),
+            ...rankingClientes.map((c) => ["Cliente", c.nombre_cliente, c.telefono_cliente || "-", String(c.total_ordenes), c.ultima_orden || "-"]),
         ];
-        const csv = filas.map((f) => f.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const csv = "\uFEFF" + filas.map((f) => f.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
         const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `reporte-${mesAnio}.csv`;
+        a.download = `reporte-${mesAnio}${sede ? `-sede-${sede}` : ""}.csv`;
         a.click();
         URL.revokeObjectURL(url);
     };
@@ -274,7 +337,7 @@ const Reportes = () => {
                 </div>
 
                 {error && (
-                    <div className="rep-tarjeta" role="alert" style={{ padding: "1rem", color: "#b3261e", marginBottom: "1rem" }}>
+                    <div className="rep-tarjeta" role="alert" style={{ padding: "1rem", color: "#b3261e" }}>
                         {error}
                     </div>
                 )}
@@ -287,8 +350,7 @@ const Reportes = () => {
                         </span>
                         <input
                             type="month"
-                            className="rep-select"
-                            style={{ padding: "0.65rem 0.9rem" }}
+                            className="rep-input"
                             value={mesAnio}
                             onChange={(e) => e.target.value && setMesAnio(e.target.value)}
                         />
@@ -309,6 +371,32 @@ const Reportes = () => {
                             <Icono nombre="expand_more" />
                         </span>
                     </label>
+
+                    <div className="rep-campo">
+                        <span className="rep-campo__rotulo">
+                            <Icono nombre="date_range" />
+                            Ventana consultada
+                        </span>
+                        <div className="rep-ventana">
+                            <div className="rep-fila">
+                                <div>
+                                    <span>Rango</span>
+                                    <strong>{rangoActual.inicio} → {rangoActual.fin}</strong>
+                                </div>
+                            </div>
+                            <span className="rep-chip rep-chip--ok">{nombreSedeActual === "Todas las sedes" ? "Global" : "Sede"}</span>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="rep-btn rep-btn--primario rep-btn--bloque"
+                        onClick={cargarReportes}
+                        disabled={cargando}
+                    >
+                        <Icono nombre="refresh" />
+                        {cargando ? "Actualizando..." : "Actualizar reporte"}
+                    </button>
                 </div>
 
                 <section className="rep-seccion">
@@ -319,7 +407,7 @@ const Reportes = () => {
                             </div>
                             <div>
                                 <h2>Balance de facturación del periodo ({mesAnio})</h2>
-                                <p>Consolidado calculado directamente desde las ventas registradas</p>
+                                <p>Consolidado calculado directamente desde las ventas registradas ({nombreSedeActual})</p>
                             </div>
                         </div>
                         <span className="rep-moneda">
@@ -340,8 +428,8 @@ const Reportes = () => {
                                 </strong>
                             </div>
                             <div className="rep-metrica__pie">
-                                <span>Periodo</span>
-                                <b>{mesAnio}</b>
+                                <span>Ticket promedio</span>
+                                <b>{formatearPesos(resumen.ticketPromedio)} COP</b>
                             </div>
                         </article>
 
@@ -356,8 +444,8 @@ const Reportes = () => {
                                 </strong>
                             </div>
                             <div className="rep-metrica__pie">
-                                <span>Transacciones válidas</span>
-                                <b>{resumen.cantidadEfectivas}</b>
+                                <span>{resumen.pendientesCantidad > 0 ? "Pendientes por cobrar" : "Transacciones válidas"}</span>
+                                <b>{resumen.pendientesCantidad > 0 ? `${resumen.pendientesCantidad} (${formatearPesos(resumen.pendientesMonto)})` : resumen.cantidadEfectivas}</b>
                             </div>
                         </article>
 
@@ -438,8 +526,8 @@ const Reportes = () => {
                                 <button
                                     type="button"
                                     role="tab"
-                                    aria-selected={filtroPlatos === "all"}
-                                    className={`rep-segmento ${filtroPlatos === "all" ? "rep-segmento--activo" : ""}`}
+                                    aria-selected={filtroActivo === "all"}
+                                    className={`rep-segmento ${filtroActivo === "all" ? "rep-segmento--activo" : ""}`}
                                     onClick={() => setFiltroPlatos("all")}
                                 >
                                     Todos
@@ -449,8 +537,8 @@ const Reportes = () => {
                                         key={t}
                                         type="button"
                                         role="tab"
-                                        aria-selected={filtroPlatos === t}
-                                        className={`rep-segmento ${filtroPlatos === t ? "rep-segmento--activo" : ""}`}
+                                        aria-selected={filtroActivo === t}
+                                        className={`rep-segmento ${filtroActivo === t ? "rep-segmento--activo" : ""}`}
                                         onClick={() => setFiltroPlatos(t)}
                                     >
                                         {t}
@@ -489,7 +577,7 @@ const Reportes = () => {
                                                                 <strong>{p.nombre}</strong>
                                                                 <span>
                                                                     <em className="rep-chip rep-chip--primario">{p.tipo}</em>
-                                                                    {p.ordenes} órdenes
+                                                                    {p.ordenes} {p.ordenes === 1 ? "orden" : "órdenes"}
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -521,7 +609,7 @@ const Reportes = () => {
                                 </div>
                                 <div>
                                     <h2>Clientes más frecuentes</h2>
-                                    <p>Ranking de comensales por cantidad de órdenes en el periodo</p>
+                                    <p>Ranking de comensales por cantidad de órdenes en el periodo ({nombreSedeActual})</p>
                                 </div>
                             </div>
                         </div>
@@ -538,29 +626,40 @@ const Reportes = () => {
                                             <tr>
                                                 <th>Posición</th>
                                                 <th>Cliente &amp; contacto</th>
+                                                <th className="rep-centro">Nivel</th>
                                                 <th className="rep-centro">Órdenes</th>
                                                 <th className="rep-centro">Última orden</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {rankingClientes.map((c, idx) => (
-                                                <tr key={c.idcliente}>
-                                                    <td><Posicion pos={idx + 1} /></td>
-                                                    <td>
-                                                        <div className="rep-fila rep-fila--gap">
-                                                            <div className="rep-avatar rep-avatar--primario">{iniciales(c.nombre_cliente)}</div>
-                                                            <div className="rep-plato-texto">
-                                                                <strong>{c.nombre_cliente}</strong>
-                                                                <span>{formatearTelefono(c.telefono_cliente)}</span>
+                                            {rankingClientes.map((c, idx) => {
+                                                const nivel = nivelCliente(c.total_ordenes);
+                                                return (
+                                                    <tr key={c.idcliente}>
+                                                        <td><Posicion pos={idx + 1} /></td>
+                                                        <td>
+                                                            <div className="rep-fila rep-fila--gap">
+                                                                <div className="rep-avatar rep-avatar--primario">{iniciales(c.nombre_cliente)}</div>
+                                                                <div className="rep-plato-texto">
+                                                                    <strong>{c.nombre_cliente}</strong>
+                                                                    <span>{formatearTelefono(c.telefono_cliente)}</span>
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="rep-centro"><span className="rep-pildora">{Number(c.total_ordenes || 0)} pedidos</span></td>
-                                                    <td className="rep-centro">
-                                                        <span>{c.ultima_orden ? String(c.ultima_orden).slice(0, 10) : "—"}</span>
-                                                    </td>
-                                                </tr>
-                                            ))}
+                                                        </td>
+                                                        <td className="rep-centro">
+                                                            <span className={`rep-nivel ${nivel.clase}`}>{nivel.etiqueta}</span>
+                                                        </td>
+                                                        <td className="rep-centro">
+                                                            <span className="rep-pildora">
+                                                                {Number(c.total_ordenes || 0)} {Number(c.total_ordenes || 0) === 1 ? "pedido" : "pedidos"}
+                                                            </span>
+                                                        </td>
+                                                        <td className="rep-centro">
+                                                            <span>{c.ultima_orden ? String(c.ultima_orden).slice(0, 10) : "—"}</span>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>

@@ -2,6 +2,7 @@ const express = require('express');
 const { authPool, isPostgresMock } = require('../config/postgres');
 const { authenticate, authorizeRoles } = require('../middlewares/auth.middleware');
 const { derivePgPassword, hashAppPassword } = require('../utils/pgCredentials');
+const { inspeccionarSP } = require('../utils/pgCatalogs');
 
 const router = express.Router();
 router.use(authenticate, authorizeRoles('Administrador'));
@@ -590,16 +591,161 @@ router.delete('/sedes/:idsede', async (req, res) => {
   }
 });
 
-// Reportes gerenciales (funciones SQL)
+function fechaISO(val) {
+  if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : str.slice(0, 10);
+}
+
+async function obtenerMapaAsignaciones(reqDb) {
+  const { rows } = await queryConRespaldoAdmin(reqDb, 'SELECT * FROM operacion.vw_asignaciones_sede').catch(() => ({
+    rows: [],
+  }));
+  const mapa = new Map();
+  (rows || []).forEach((a) => {
+    if (a.idsedetrab !== undefined && a.idsedetrab !== null) {
+      mapa.set(Number(a.idsedetrab), a);
+    }
+  });
+  return mapa;
+}
+
+async function obtenerMapaOrdenSede(reqDb) {
+  const [ordRes, asigMap] = await Promise.all([
+    queryConRespaldoAdmin(reqDb, 'SELECT idorden, idsedetrab FROM operacion.Orden').catch(() => ({ rows: [] })),
+    obtenerMapaAsignaciones(reqDb),
+  ]);
+  const mapa = new Map();
+  (ordRes.rows || []).forEach((o) => {
+    const asig = asigMap.get(Number(o.idsedetrab));
+    mapa.set(Number(o.idorden), {
+      idsedetrab: Number(o.idsedetrab),
+      idsede: asig?.idsede ? Number(asig.idsede) : null,
+      nombre_sede: asig?.nombre_sede || null,
+    });
+  });
+  return { mapa, asigMap };
+}
+
+function normalizarFilaReporteVentas(r) {
+  return {
+    estado_venta: r.estado_venta ?? r.estado ?? r.nombre_estado ?? 'Pagada',
+    idmetodopagoventa: Number(r.idmetodopagoventa ?? r.id_metodo_pago ?? r.idmetodopago ?? 0) || null,
+    metodopago_venta: r.metodopago_venta ?? r.metodo_pago ?? r.metodo ?? 'Efectivo',
+    cantidad_ventas: Number(r.cantidad_ventas ?? r.cantidad ?? r.total_transacciones ?? 0),
+    total_vendido: Number(r.total_vendido ?? r.total_ventas ?? r.total ?? 0),
+  };
+}
+
+function normalizarFilaRankingPlatos(r) {
+  return {
+    idmenuplato: Number(r.idmenuplato ?? r.id_menu_plato ?? r.idplato),
+    nombre_plato: r.nombre_plato ?? r.nombre ?? null,
+    tipo_plato: r.tipo_plato ?? r.tipo ?? null,
+    total_cantidad_vendida: Number(r.total_cantidad_vendida ?? r.cantidad_vendida ?? r.unidades ?? 0),
+    numero_ordenes: Number(r.numero_ordenes ?? r.ordenes ?? r.total_ordenes ?? 0),
+    total_ingresos: Number(r.total_ingresos ?? r.ingresos ?? r.total_vendido ?? 0),
+  };
+}
+
+function normalizarFilaRankingClientes(r) {
+  return {
+    idcliente: Number(r.idcliente ?? r.id_cliente),
+    nombre_cliente: r.nombre_cliente ?? r.nombre_completo_cli ?? r.cliente ?? `Cliente #${r.idcliente ?? ''}`,
+    telefono_cliente: r.telefono_cliente ?? r.telefono ?? '',
+    total_ordenes: Number(r.total_ordenes ?? r.cantidad_ordenes ?? r.pedidos ?? 0),
+    ultima_orden: fechaISO(r.ultima_orden ?? r.ultima_orden_fecha),
+  };
+}
+
+// Reportes gerenciales (funciones SQL con respaldo automático sobre vistas operativas)
 router.get('/reportes/ventas-mes', async (req, res) => {
   try {
-    const { anio, mes, idsede } = req.query;
-    const { rows } = await queryConRespaldoAdmin(
+    const anio = Number(req.query.anio) || new Date().getFullYear();
+    const mes = Number(req.query.mes) || new Date().getMonth() + 1;
+    const idsede = req.query.idsede ? Number(req.query.idsede) : null;
+
+    if (!Number.isInteger(anio) || !Number.isInteger(mes) || mes < 1 || mes > 12) {
+      return res.status(400).json({ error: 'Año y mes válidos son obligatorios' });
+    }
+
+    if (isPostgresMock()) {
+      const { rows } = await queryConRespaldoAdmin(
+        req.db,
+        'SELECT * FROM operacion.fn_reporte_ventas_mes($1, $2, $3)',
+        [anio, mes, idsede]
+      );
+      return res.json(rows.map(normalizarFilaReporteVentas));
+    }
+
+    try {
+      const spInfo = await inspeccionarSP(req.db, 'operacion', 'fn_reporte_ventas_mes');
+      if (spInfo && Number(spInfo.pronargs) === 2) {
+        if (!idsede) {
+          const { rows } = await queryConRespaldoAdmin(
+            req.db,
+            'SELECT * FROM operacion.fn_reporte_ventas_mes($1::int, $2::int)',
+            [anio, mes]
+          );
+          return res.json(rows.map(normalizarFilaReporteVentas));
+        }
+      } else {
+        const { rows } = await queryConRespaldoAdmin(
+          req.db,
+          'SELECT * FROM operacion.fn_reporte_ventas_mes($1::int, $2::int, $3::int)',
+          [anio, mes, idsede]
+        );
+        return res.json(rows.map(normalizarFilaReporteVentas));
+      }
+    } catch (fnErr) {
+      console.warn('[reportes/ventas-mes] Respaldo desde vw_ventas_resumen:', fnErr.message);
+    }
+
+    const prefix = `${anio}-${String(mes).padStart(2, '0')}`;
+    const { rows: ventasRows } = await queryConRespaldoAdmin(
       req.db,
-      'SELECT * FROM operacion.fn_reporte_ventas_mes($1, $2, $3)',
-      [Number(anio), Number(mes), idsede ? Number(idsede) : null]
+      'SELECT * FROM operacion.vw_ventas_resumen'
     );
-    res.json(rows);
+    const { mapa: ordenSedeMap, asigMap } = idsede
+      ? await obtenerMapaOrdenSede(req.db)
+      : { mapa: new Map(), asigMap: new Map() };
+
+    const grupos = new Map();
+    (ventasRows || []).forEach((v) => {
+      const fecha = fechaISO(v.fecha_venta);
+      if (!fecha.startsWith(prefix)) return;
+
+      if (idsede) {
+        const asig = v.idsedetrab ? asigMap.get(Number(v.idsedetrab)) : null;
+        const ordInfo = v.idorden ? ordenSedeMap.get(Number(v.idorden)) : null;
+        const sedeVenta = Number(v.idsede ?? asig?.idsede ?? ordInfo?.idsede ?? 0);
+        if (sedeVenta !== idsede) return;
+      }
+
+      const estado = String(v.estado_venta || 'Pagada').trim();
+      const metodoId = Number(v.idmetodopagoventa || 0) || null;
+      const metodo = String(v.metodopago_venta || 'Efectivo').trim();
+      const key = `${estado.toLowerCase()}|${metodoId ?? metodo.toLowerCase()}`;
+
+      if (!grupos.has(key)) {
+        grupos.set(key, {
+          estado_venta: estado,
+          idmetodopagoventa: metodoId,
+          metodopago_venta: metodo,
+          cantidad_ventas: 0,
+          total_vendido: 0,
+        });
+      }
+      const g = grupos.get(key);
+      g.cantidad_ventas += 1;
+      g.total_vendido += Number(v.total_venta || 0);
+    });
+
+    res.json(Array.from(grupos.values()));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -607,12 +753,96 @@ router.get('/reportes/ventas-mes', async (req, res) => {
 
 router.get('/reportes/ranking-platos', async (req, res) => {
   try {
-    const { inicio, fin, idsede } = req.query;
-    const { rows } = await queryConRespaldoAdmin(
-      req.db,
-      'SELECT * FROM operacion.fn_ranking_platos_vendidos($1, $2, $3)',
-      [inicio, fin, idsede ? Number(idsede) : null]
-    );
+    const inicio = fechaISO(req.query.inicio);
+    const fin = fechaISO(req.query.fin);
+    const idsede = req.query.idsede ? Number(req.query.idsede) : null;
+
+    if (!inicio || !fin) {
+      return res.status(400).json({ error: 'Las fechas inicio y fin son obligatorias' });
+    }
+
+    if (isPostgresMock()) {
+      const { rows } = await queryConRespaldoAdmin(
+        req.db,
+        'SELECT * FROM operacion.fn_ranking_platos_vendidos($1, $2, $3)',
+        [inicio, fin, idsede]
+      );
+      return res.json(rows.map(normalizarFilaRankingPlatos));
+    }
+
+    try {
+      const spInfo = await inspeccionarSP(req.db, 'operacion', 'fn_ranking_platos_vendidos');
+      if (spInfo && Number(spInfo.pronargs) === 2) {
+        if (!idsede) {
+          const { rows } = await queryConRespaldoAdmin(
+            req.db,
+            'SELECT * FROM operacion.fn_ranking_platos_vendidos($1::date, $2::date)',
+            [inicio, fin]
+          );
+          return res.json(rows.map(normalizarFilaRankingPlatos));
+        }
+      } else {
+        const { rows } = await queryConRespaldoAdmin(
+          req.db,
+          'SELECT * FROM operacion.fn_ranking_platos_vendidos($1::date, $2::date, $3::int)',
+          [inicio, fin, idsede]
+        );
+        return res.json(rows.map(normalizarFilaRankingPlatos));
+      }
+    } catch (fnErr) {
+      console.warn('[reportes/ranking-platos] Respaldo desde vw_cocina_orden_platos:', fnErr.message);
+    }
+
+    const [cocinaRes, ordenesRes, sedeAux] = await Promise.all([
+      queryConRespaldoAdmin(req.db, 'SELECT * FROM operacion.vw_cocina_orden_platos'),
+      queryConRespaldoAdmin(req.db, 'SELECT * FROM operacion.vw_ordenes_detalle').catch(() => ({ rows: [] })),
+      idsede ? obtenerMapaOrdenSede(req.db) : Promise.resolve({ mapa: new Map(), asigMap: new Map() }),
+    ]);
+
+    const ordenMap = new Map();
+    (ordenesRes.rows || []).forEach((o) => ordenMap.set(Number(o.idorden), o));
+
+    const platosMap = new Map();
+    const ordenesContadas = new Map();
+
+    (cocinaRes.rows || []).forEach((p) => {
+      const ord = ordenMap.get(Number(p.idorden));
+      const estOrden = String(p.estado_orden || ord?.estado_orden || '').toLowerCase();
+      const estPlato = String(p.estado_ordenplato || '').toLowerCase();
+      if (estOrden.includes('cancel') || estOrden.includes('anul')) return;
+      if (estPlato.includes('cancel') || estPlato.includes('anul')) return;
+
+      const fecha = fechaISO(p.fecha_orden || ord?.fecha_orden);
+      if (!fecha || fecha < inicio || fecha > fin) return;
+
+      if (idsede) {
+        const ordInfo = sedeAux.mapa.get(Number(p.idorden));
+        const asig = p.idsedetrab ? sedeAux.asigMap.get(Number(p.idsedetrab)) : null;
+        const sedeItem = Number(p.idsede ?? ord?.idsede ?? asig?.idsede ?? ordInfo?.idsede ?? 0);
+        if (sedeItem !== idsede) return;
+      }
+
+      const idPlato = Number(p.idmenuplato);
+      if (!Number.isFinite(idPlato)) return;
+      if (!platosMap.has(idPlato)) {
+        platosMap.set(idPlato, {
+          idmenuplato: idPlato,
+          total_cantidad_vendida: 0,
+          numero_ordenes: 0,
+          total_ingresos: 0,
+        });
+        ordenesContadas.set(idPlato, new Set());
+      }
+      const entry = platosMap.get(idPlato);
+      const cant = Number(p.cantidad_ordenplat ?? p.cantidad ?? 1);
+      const unit = Number(p.preciounitario_ordenplat ?? p.preciounitario ?? 0);
+      entry.total_cantidad_vendida += cant;
+      entry.total_ingresos += cant * unit;
+      ordenesContadas.get(idPlato).add(Number(p.idorden));
+      entry.numero_ordenes = ordenesContadas.get(idPlato).size;
+    });
+
+    const rows = Array.from(platosMap.values()).sort((a, b) => b.total_ingresos - a.total_ingresos);
     res.json(rows);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -621,12 +851,102 @@ router.get('/reportes/ranking-platos', async (req, res) => {
 
 router.get('/reportes/ranking-clientes', async (req, res) => {
   try {
-    const { inicio, fin, limite } = req.query;
-    const { rows } = await queryConRespaldoAdmin(
-      req.db,
-      'SELECT * FROM operacion.fn_ranking_clientes_frecuentes($1, $2, $3)',
-      [inicio, fin, limite ? Number(limite) : 10]
-    );
+    const inicio = fechaISO(req.query.inicio);
+    const fin = fechaISO(req.query.fin);
+    const limite = Math.max(1, Math.min(100, Number(req.query.limite) || 10));
+    const idsede = req.query.idsede ? Number(req.query.idsede) : null;
+
+    if (!inicio || !fin) {
+      return res.status(400).json({ error: 'Las fechas inicio y fin son obligatorias' });
+    }
+
+    if (isPostgresMock()) {
+      const { rows } = await queryConRespaldoAdmin(
+        req.db,
+        'SELECT * FROM operacion.fn_ranking_clientes_frecuentes($1, $2, $3, $4)',
+        [inicio, fin, limite, idsede]
+      );
+      return res.json(rows.map(normalizarFilaRankingClientes));
+    }
+
+    try {
+      const spInfo = await inspeccionarSP(req.db, 'operacion', 'fn_ranking_clientes_frecuentes');
+      const pronargs = Number(spInfo?.pronargs || 3);
+      if (idsede && pronargs >= 4) {
+        const { rows } = await queryConRespaldoAdmin(
+          req.db,
+          'SELECT * FROM operacion.fn_ranking_clientes_frecuentes($1::date, $2::date, $3::int, $4::int)',
+          [inicio, fin, limite, idsede]
+        );
+        return res.json(rows.map(normalizarFilaRankingClientes));
+      }
+      if (!idsede) {
+        const { rows } = await queryConRespaldoAdmin(
+          req.db,
+          'SELECT * FROM operacion.fn_ranking_clientes_frecuentes($1::date, $2::date, $3::int)',
+          [inicio, fin, limite]
+        );
+        return res.json(rows.map(normalizarFilaRankingClientes));
+      }
+    } catch (fnErr) {
+      console.warn('[reportes/ranking-clientes] Respaldo desde vw_ordenes_detalle:', fnErr.message);
+    }
+
+    const [ordRes, cliRes, sedeAux] = await Promise.all([
+      queryConRespaldoAdmin(req.db, 'SELECT * FROM operacion.vw_ordenes_detalle'),
+      queryConRespaldoAdmin(req.db, 'SELECT * FROM operacion.vw_clientes_ordenes').catch(() => ({ rows: [] })),
+      idsede ? obtenerMapaOrdenSede(req.db) : Promise.resolve({ mapa: new Map(), asigMap: new Map() }),
+    ]);
+
+    const clientesById = new Map();
+    const clientesByName = new Map();
+    (cliRes.rows || []).forEach((c) => {
+      if (c.idcliente) clientesById.set(Number(c.idcliente), c);
+      if (c.nombre_completo_cli) {
+        clientesByName.set(String(c.nombre_completo_cli).trim().toLowerCase(), c);
+      }
+    });
+
+    const cliMap = new Map();
+    (ordRes.rows || []).forEach((o) => {
+      const est = String(o.estado_orden || '').toLowerCase();
+      if (est.includes('cancel') || est.includes('anul')) return;
+
+      const fecha = fechaISO(o.fecha_orden);
+      if (!fecha || fecha < inicio || fecha > fin) return;
+
+      if (idsede) {
+        const ordInfo = sedeAux.mapa.get(Number(o.idorden));
+        const asig = o.idsedetrab ? sedeAux.asigMap.get(Number(o.idsedetrab)) : null;
+        const sedeOrd = Number(o.idsede ?? asig?.idsede ?? ordInfo?.idsede ?? 0);
+        if (sedeOrd !== idsede) return;
+      }
+
+      const cliRef =
+        (o.idcliente ? clientesById.get(Number(o.idcliente)) : null) ||
+        (o.nombre_cliente ? clientesByName.get(String(o.nombre_cliente).trim().toLowerCase()) : null);
+
+      const idcliente = Number(o.idcliente ?? cliRef?.idcliente ?? 0) || o.nombre_cliente;
+      if (!idcliente) return;
+
+      if (!cliMap.has(idcliente)) {
+        cliMap.set(idcliente, {
+          idcliente: Number(o.idcliente ?? cliRef?.idcliente ?? 0) || idcliente,
+          nombre_cliente: o.nombre_cliente ?? cliRef?.nombre_completo_cli ?? `Cliente #${idcliente}`,
+          telefono_cliente: o.telefono_cliente ?? cliRef?.telefono_cliente ?? '',
+          total_ordenes: 0,
+          ultima_orden: fecha,
+        });
+      }
+      const entry = cliMap.get(idcliente);
+      entry.total_ordenes += 1;
+      if (fecha > entry.ultima_orden) entry.ultima_orden = fecha;
+    });
+
+    const rows = Array.from(cliMap.values())
+      .sort((a, b) => b.total_ordenes - a.total_ordenes || String(b.ultima_orden).localeCompare(String(a.ultima_orden)))
+      .slice(0, limite);
+
     res.json(rows);
   } catch (err) {
     res.status(400).json({ error: err.message });

@@ -66,8 +66,9 @@ export const obtenerRankingPlatos = ({ inicio, fin, idsede }) => {
     return apiRequest(`/admin/reportes/ranking-platos?${params.toString()}`);
 };
 
-export const obtenerRankingClientes = ({ inicio, fin, limite = 10 }) => {
+export const obtenerRankingClientes = ({ inicio, fin, idsede, limite = 10 }) => {
     const params = new URLSearchParams({ inicio, fin, limite: String(limite) });
+    if (idsede) params.set("idsede", String(idsede));
     return apiRequest(`/admin/reportes/ranking-clientes?${params.toString()}`);
 };
 
